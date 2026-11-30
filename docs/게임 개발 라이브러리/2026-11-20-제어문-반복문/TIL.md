@@ -142,3 +142,12 @@ Console.WriteLine("보스 처치 완료!");
 * `while` 루프와 `switch` 결합을 통한 콘솔 기반 간단 게임 루프 구현
 
 ![flowchart](../../assets/game_loop_flowchart.svg)
+
+
+## 획득 키워드
+* 게임 엔진
+* 조건문(if, switch)
+* 반복문(for, while)
+* 네임스페이스(namespace)
+* 솔루션(solution)
+* 컴파일러, 인터프리터
