@@ -1,4 +1,4 @@
-# [Learn CSharp]
+# [CSharp Learn]
 
 > C# 기초부터 매일 쌓는 학습·개발 기록
 
