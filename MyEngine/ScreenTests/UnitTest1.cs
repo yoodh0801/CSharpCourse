@@ -1,6 +1,6 @@
 ﻿using ConsoleEngine;
 
-namespace ScreenTests;
+namespace EngineTests;
 
 public class ScreenTests
 {
