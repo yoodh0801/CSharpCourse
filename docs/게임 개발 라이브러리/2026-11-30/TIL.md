@@ -6,6 +6,11 @@
 * 
 * 
 
+[Analysis](tetris-analysis.md)
+[Analysis](game-analysis.md)
+[Change Log](CHANGELOG.md)| 
+
+
 ## 게임 루프 (Game Loop)
 
 ### Action - Reward - Investment
