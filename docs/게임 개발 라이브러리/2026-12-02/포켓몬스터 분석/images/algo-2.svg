@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 480" width="920" height="480" font-family="'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="920" height="480" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <rect x="0" y="0" width="920" height="56" rx="12" fill="#1e293b"/>
+  <rect x="0" y="44" width="920" height="12" fill="#1e293b"/>
+  <text x="28" y="35" fill="#f8fafc" font-size="18" font-weight="bold">알고리즘 ② 2단계 난수 판정 (Two-Step Threshold Check)</text>
+  <text x="892" y="34" fill="#38bdf8" font-size="13" font-weight="bold" text-anchor="end">Pokemon.CalculateCatch() · O(1)</text>
+
+  <!-- Step 1: Catch Index Calculation -->
+  <rect x="28" y="76" width="330" height="270" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="28" y="76" width="330" height="34" rx="8" fill="#e2e8f0"/>
+  <rect x="28" y="100" width="330" height="10" fill="#e2e8f0"/>
+  <text x="42" y="98" fill="#0f172a" font-size="13" font-weight="bold">1단계: 최종 포획 지수 (a) 산출</text>
+
+  <!-- Input Factors -->
+  <rect x="44" y="122" width="298" height="92" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="56" y="142" fill="#1e293b" font-size="11" font-weight="bold">입력 변수 (예시: 루기아 / 하이퍼볼 / 수면):</text>
+  <text x="56" y="162" fill="#334155" font-size="11">• 체력 비율: currentHp = 10 / maxHp = 100</text>
+  <text x="56" y="180" fill="#334155" font-size="11">• 포획률 &amp; 볼 배율: catchRate = 45, ballBonus = 2.0</text>
+  <text x="56" y="198" fill="#334155" font-size="11">• 상태이상 보정: statusBonus = +10 (수면/얼음)</text>
+
+  <!-- Formula Box -->
+  <rect x="44" y="224" width="298" height="60" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="193" y="244" fill="#1e40af" font-size="11" font-weight="bold" text-anchor="middle">a = Clamp((3·maxHp - 2·curHp)/(3·maxHp) × rate × ball + status, 1, 255)</text>
+  <text x="193" y="268" fill="#1d4ed8" font-size="13" font-weight="bold" text-anchor="middle">산출 결과: a = 94 (범위: 1 ~ 255)</text>
+
+  <!-- Direct Catch Branch -->
+  <rect x="44" y="294" width="298" height="38" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>
+  <text x="193" y="317" fill="#92400e" font-size="11" font-weight="bold" text-anchor="middle">※ 만약 a ≥ 255 이면 흔들림 없이 즉시 확정 포획!</text>
+
+  <!-- Arrow 1 to 2 -->
+  <line x1="358" y1="210" x2="394" y2="210" stroke="#475569" stroke-width="2" marker-end="url(#arrow2)"/>
+
+  <!-- Step 2: 3 Shake Checks -->
+  <rect x="400" y="76" width="320" height="270" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="400" y="76" width="320" height="34" rx="8" fill="#e2e8f0"/>
+  <rect x="400" y="100" width="320" height="10" fill="#e2e8f0"/>
+  <text x="414" y="98" fill="#0f172a" font-size="13" font-weight="bold">2단계: 흔들림 판정 (3회 연속 난수 비교)</text>
+
+  <text x="560" y="130" fill="#475569" font-size="11" font-weight="bold" text-anchor="middle">매 회차 난수 roll = Random(0, 256) 생성 후 roll &lt; a 검사</text>
+
+  <!-- Shake 1 -->
+  <rect x="420" y="142" width="280" height="44" rx="6" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="434" y="161" fill="#065f46" font-size="12" font-weight="bold">1회차 흔들림: roll = 41 &lt; 94</text>
+  <text x="688" y="168" fill="#059669" font-size="12" font-weight="bold" text-anchor="end">통과 (shake=1)</text>
+  <text x="434" y="177" fill="#047857" font-size="10">몬스터볼이 1번 흔들림 → 다음 판정 진행</text>
+
+  <line x1="560" y1="186" x2="560" y2="202" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+
+  <!-- Shake 2 -->
+  <rect x="420" y="205" width="280" height="44" rx="6" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="434" y="224" fill="#065f46" font-size="12" font-weight="bold">2회차 흔들림: roll = 78 &lt; 94</text>
+  <text x="688" y="231" fill="#059669" font-size="12" font-weight="bold" text-anchor="end">통과 (shake=2)</text>
+  <text x="434" y="240" fill="#047857" font-size="10">몬스터볼이 2번 흔들림 → 다음 판정 진행</text>
+
+  <line x1="560" y1="249" x2="560" y2="265" stroke="#059669" stroke-width="1.5" marker-end="url(#arrow-green)"/>
+
+  <!-- Shake 3 -->
+  <rect x="420" y="268" width="280" height="44" rx="6" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="434" y="287" fill="#065f46" font-size="12" font-weight="bold">3회차 흔들림: roll = 19 &lt; 94</text>
+  <text x="688" y="294" fill="#059669" font-size="12" font-weight="bold" text-anchor="end">통과 (shake=3)</text>
+  <text x="434" y="303" fill="#047857" font-size="10">3회 모두 임계값 미만 → 포획 최종 확정!</text>
+
+  <text x="560" y="332" fill="#dc2626" font-size="11" font-weight="bold" text-anchor="middle">※ 어느 한 번이라도 roll ≥ a 이면 즉시 루프 중단 (탈출)</text>
+
+  <!-- Step 3: Outcomes -->
+  <!-- Success Box -->
+  <line x1="720" y1="164" x2="754" y2="145" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <rect x="760" y="76" width="132" height="126" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="2"/>
+  <text x="826" y="102" fill="#065f46" font-size="13" font-weight="bold" text-anchor="middle">포획 성공</text>
+  <text x="826" y="122" fill="#047857" font-size="11" text-anchor="middle">(3회 모두 통과)</text>
+  <line x1="772" y1="132" x2="880" y2="132" stroke="#6ee7b7" stroke-width="1"/>
+  <text x="772" y="152" fill="#064e3b" font-size="11">• Player.party 추가</text>
+  <text x="772" y="170" fill="#064e3b" font-size="11">• 도감 등록 처리</text>
+  <text x="772" y="188" fill="#064e3b" font-size="11">• 배틀 즉시 종료</text>
+
+  <!-- Fail Box -->
+  <line x1="720" y1="265" x2="754" y2="280" stroke="#dc2626" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <rect x="760" y="220" width="132" height="126" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+  <text x="826" y="246" fill="#991b1b" font-size="13" font-weight="bold" text-anchor="middle">포획 실패</text>
+  <text x="826" y="266" fill="#b91c1c" font-size="11" text-anchor="middle">(중간 탈출)</text>
+  <line x1="772" y1="276" x2="880" y2="276" stroke="#fca5a5" stroke-width="1"/>
+  <text x="772" y="296" fill="#7f1d1d" font-size="11">• shakeCount회 흔들림</text>
+  <text x="772" y="314" fill="#7f1d1d" font-size="11">• 볼 깨지며 탈출 연출</text>
+  <text x="772" y="332" fill="#7f1d1d" font-size="11">• 상대 포켓몬 턴 진행</text>
+
+  <!-- Footer Summary -->
+  <rect x="28" y="362" width="864" height="96" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="46" y="388" fill="#0f172a" font-size="13" font-weight="bold">핵심 동작 요약</text>
+  <text x="46" y="411" fill="#334155" font-size="12">• 전략적 유도: 체력을 깎고(3·maxHp - 2·curHp) 수면·얼음 상태를 걸수록 임계값 a가 상승해 통과 확률이 높아짐.</text>
+  <text x="46" y="432" fill="#334155" font-size="12">• 연출과 로직의 일치: 최대 3번의 독립 난수 검사를 통과한 횟수(shakeCount)가 그대로 화면 속 몬스터볼 흔들림 횟수가 됨.</text>
+  <text x="46" y="451" fill="#334155" font-size="12">• 성능 특성: 입력 크기와 무관하게 고정 수식 계산과 최대 3회의 루프만 수행하므로 시간 복잡도는 O(1)임.</text>
+</svg>

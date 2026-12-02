@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 360" width="860" height="360">
+  <defs>
+    <style>
+      .title { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 18px; font-weight: bold; fill: #1e293b; }
+      .subtitle { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 13px; fill: #475569; }
+      .idx { font-family: 'Consolas', monospace; font-size: 13px; font-weight: bold; fill: #2563eb; }
+      .poke-name { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 14px; font-weight: bold; fill: #0f172a; }
+      .poke-stat { font-family: 'Consolas', 'Malgun Gothic', sans-serif; font-size: 11px; fill: #334155; }
+      .empty-txt { font-family: 'Consolas', sans-serif; font-size: 13px; fill: #94a3b8; font-style: italic; }
+      .note { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 12px; fill: #1e40af; font-weight: bold; }
+      .swap-txt { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 12px; fill: #059669; font-weight: bold; }
+    </style>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="860" height="360" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Title -->
+  <text x="30" y="38" class="title">① 고정 크기 배열 (Pokemon[6]) — 플레이어 파티 구조</text>
+  <text x="30" y="60" class="subtitle">크기가 6으로 고정되어 O(1) 인덱스 접근(선두 출전) 및 O(1) 순서 교환(Swap) 지원</text>
+
+  <!-- Lead Pointer Annotation -->
+  <rect x="42" y="82" width="116" height="26" rx="5" fill="#dbeafe" stroke="#3b82f6" stroke-width="1"/>
+  <text x="100" y="99" text-anchor="middle" class="note">선두 출전 (party[0])</text>
+  <line x1="100" y1="108" x2="100" y2="132" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <!-- Array Slots -->
+  <!-- Slot 0 -->
+  <text x="100" y="150" text-anchor="middle" class="idx">[0]</text>
+  <rect x="40" y="158" width="120" height="95" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="100" y="184" text-anchor="middle" class="poke-name">블레이범</text>
+  <text x="100" y="204" text-anchor="middle" class="poke-stat">Lv. 42 | 불꽃</text>
+  <rect x="55" y="216" width="90" height="8" rx="4" fill="#e2e8f0"/>
+  <rect x="55" y="216" width="80" height="8" rx="4" fill="#22c55e"/>
+  <text x="100" y="240" text-anchor="middle" class="poke-stat">HP: 132 / 145</text>
+
+  <!-- Slot 1 -->
+  <text x="230" y="150" text-anchor="middle" class="idx">[1]</text>
+  <rect x="170" y="158" width="120" height="95" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="230" y="184" text-anchor="middle" class="poke-name">전룡</text>
+  <text x="230" y="204" text-anchor="middle" class="poke-stat">Lv. 39 | 전기</text>
+  <rect x="185" y="216" width="90" height="8" rx="4" fill="#e2e8f0"/>
+  <rect x="185" y="216" width="60" height="8" rx="4" fill="#eab308"/>
+  <text x="230" y="240" text-anchor="middle" class="poke-stat">HP: 84 / 128</text>
+
+  <!-- Slot 2 -->
+  <text x="360" y="150" text-anchor="middle" class="idx">[2]</text>
+  <rect x="300" y="158" width="120" height="95" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="360" y="184" text-anchor="middle" class="poke-name">붉은 갸라도스</text>
+  <text x="360" y="204" text-anchor="middle" class="poke-stat">Lv. 35 | 물·비행</text>
+  <rect x="315" y="216" width="90" height="8" rx="4" fill="#e2e8f0"/>
+  <rect x="315" y="216" width="90" height="8" rx="4" fill="#22c55e"/>
+  <text x="360" y="240" text-anchor="middle" class="poke-stat">HP: 120 / 120</text>
+
+  <!-- Slot 3 -->
+  <text x="490" y="150" text-anchor="middle" class="idx">[3]</text>
+  <rect x="430" y="158" width="120" height="95" rx="8" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="490" y="184" text-anchor="middle" class="poke-name">에브이</text>
+  <text x="490" y="204" text-anchor="middle" class="poke-stat">Lv. 36 | 기절(Faint)</text>
+  <rect x="445" y="216" width="90" height="8" rx="4" fill="#e2e8f0"/>
+  <text x="490" y="240" text-anchor="middle" class="poke-stat">HP: 0 / 105</text>
+
+  <!-- Slot 4 (Empty) -->
+  <text x="620" y="150" text-anchor="middle" class="idx">[4]</text>
+  <rect x="560" y="158" width="120" height="95" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <text x="620" y="210" text-anchor="middle" class="empty-txt">null (빈 슬롯)</text>
+
+  <!-- Slot 5 (Empty) -->
+  <text x="750" y="150" text-anchor="middle" class="idx">[5]</text>
+  <rect x="690" y="158" width="120" height="95" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <text x="750" y="210" text-anchor="middle" class="empty-txt">null (빈 슬롯)</text>
+
+  <!-- Swap Arrow between [1] and [2] -->
+  <path d="M 230 262 Q 295 305 360 262" fill="none" stroke="#059669" stroke-width="2" marker-start="url(#arrow-green)" marker-end="url(#arrow-green)"/>
+  <rect x="215" y="295" width="160" height="24" rx="5" fill="#d1fae5" stroke="#10b981" stroke-width="1"/>
+  <text x="295" y="311" text-anchor="middle" class="swap-txt">Swap(1, 2) : O(1) 즉시 교환</text>
+
+  <!-- Next empty slot note -->
+  <text x="685" y="282" text-anchor="middle" class="subtitle">포획 시 첫 빈 슬롯([4])에 저장</text>
+  <text x="685" y="300" text-anchor="middle" class="subtitle">(6칸 모두 차면 PC 박스로 전송)</text>
+</svg>

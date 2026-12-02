@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" width="920" height="460" font-family="'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="920" height="460" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <rect x="0" y="0" width="920" height="56" rx="12" fill="#1e293b"/>
+  <rect x="0" y="44" width="920" height="12" fill="#1e293b"/>
+  <text x="28" y="35" fill="#f8fafc" font-size="18" font-weight="bold">알고리즘 ① 가중치 기반 무작위 추출 (Weighted Random Selection)</text>
+  <text x="892" y="34" fill="#fbbf24" font-size="13" font-weight="bold" text-anchor="end">FieldMap.PickWildPokemon() · O(N)</text>
+
+  <!-- Step 1: Time-based Wild Table -->
+  <rect x="28" y="76" width="275" height="240" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="28" y="76" width="275" height="34" rx="8" fill="#e2e8f0"/>
+  <rect x="28" y="100" width="275" height="10" fill="#e2e8f0"/>
+  <text x="42" y="98" fill="#0f172a" font-size="13" font-weight="bold">1. 시간대별 출현 테이블 (밤 기준)</text>
+
+  <!-- Table Header -->
+  <text x="44" y="128" fill="#475569" font-size="11" font-weight="bold">포켓몬 (Lv)</text>
+  <text x="165" y="128" fill="#475569" font-size="11" font-weight="bold" text-anchor="middle">가중치</text>
+  <text x="245" y="128" fill="#475569" font-size="11" font-weight="bold" text-anchor="middle">누적 구간</text>
+  <line x1="38" y1="135" x2="293" y2="135" stroke="#cbd5e1" stroke-width="1"/>
+
+  <!-- Row 1 -->
+  <rect x="38" y="142" width="255" height="32" rx="4" fill="#f1f5f9"/>
+  <text x="46" y="162" fill="#1e293b" font-size="12" font-weight="bold">구구 (Lv.2~4)</text>
+  <text x="165" y="162" fill="#334155" font-size="12" text-anchor="middle">40</text>
+  <text x="245" y="162" fill="#475569" font-size="11" text-anchor="middle">0 ~ 39</text>
+
+  <!-- Row 2 -->
+  <rect x="38" y="180" width="255" height="32" rx="4" fill="#f1f5f9"/>
+  <text x="46" y="200" fill="#1e293b" font-size="12" font-weight="bold">꼬렛 (Lv.2~4)</text>
+  <text x="165" y="200" fill="#334155" font-size="12" text-anchor="middle">35</text>
+  <text x="245" y="200" fill="#475569" font-size="11" text-anchor="middle">40 ~ 74</text>
+
+  <!-- Row 3 (Selected) -->
+  <rect x="38" y="218" width="255" height="32" rx="4" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="46" y="238" fill="#92400e" font-size="12" font-weight="bold">부우부 (Lv.3~5)</text>
+  <text x="165" y="238" fill="#92400e" font-size="12" font-weight="bold" text-anchor="middle">20</text>
+  <text x="245" y="238" fill="#b45309" font-size="11" font-weight="bold" text-anchor="middle">75 ~ 94</text>
+
+  <!-- Row 4 -->
+  <rect x="38" y="256" width="255" height="32" rx="4" fill="#f1f5f9"/>
+  <text x="46" y="276" fill="#1e293b" font-size="12" font-weight="bold">페이검 (Lv.3~4)</text>
+  <text x="165" y="276" fill="#334155" font-size="12" text-anchor="middle">5</text>
+  <text x="245" y="276" fill="#475569" font-size="11" text-anchor="middle">95 ~ 99</text>
+
+  <text x="165" y="306" fill="#0f172a" font-size="11" font-weight="bold" text-anchor="middle">총 가중치 (totalWeight) = 100</text>
+
+  <!-- Arrow 1 to 2 -->
+  <line x1="303" y1="196" x2="338" y2="196" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Step 2: Cumulative Number Line & Random Roll -->
+  <rect x="344" y="76" width="340" height="240" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="344" y="76" width="340" height="34" rx="8" fill="#e2e8f0"/>
+  <rect x="344" y="100" width="340" height="10" fill="#e2e8f0"/>
+  <text x="358" y="98" fill="#0f172a" font-size="13" font-weight="bold">2. 난수 생성 및 누적 구간 탐색</text>
+
+  <!-- Random Roll Box -->
+  <rect x="364" y="124" width="300" height="44" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="514" y="143" fill="#1e40af" font-size="12" font-weight="bold" text-anchor="middle">난수 생성: r = Random(0, 100)</text>
+  <text x="514" y="160" fill="#1d4ed8" font-size="13" font-weight="bold" text-anchor="middle">예시 결과: r = 82</text>
+
+  <!-- Cumulative Bar -->
+  <text x="364" y="192" fill="#334155" font-size="11" font-weight="bold">누적 가중치 막대 (0 ~ 100):</text>
+  <!-- Segments (Total width = 300px, 1 weight = 3px) -->
+  <rect x="364" y="200" width="120" height="34" fill="#cbd5e1" stroke="#ffffff" stroke-width="1"/>
+  <text x="424" y="221" fill="#1e293b" font-size="11" font-weight="bold" text-anchor="middle">구구 (40)</text>
+
+  <rect x="484" y="200" width="105" height="34" fill="#94a3b8" stroke="#ffffff" stroke-width="1"/>
+  <text x="536" y="221" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">꼬렛 (35)</text>
+
+  <rect x="589" y="200" width="60" height="34" fill="#f59e0b" stroke="#ffffff" stroke-width="1"/>
+  <text x="619" y="221" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">부우부</text>
+
+  <rect x="649" y="200" width="15" height="34" fill="#64748b" stroke="#ffffff" stroke-width="1"/>
+  <text x="656" y="221" fill="#ffffff" font-size="9" text-anchor="middle">5</text>
+
+  <!-- Scale ticks -->
+  <text x="364" y="248" fill="#64748b" font-size="10" text-anchor="middle">0</text>
+  <text x="484" y="248" fill="#64748b" font-size="10" text-anchor="middle">40</text>
+  <text x="589" y="248" fill="#64748b" font-size="10" text-anchor="middle">75</text>
+  <text x="649" y="248" fill="#64748b" font-size="10" text-anchor="middle">95</text>
+  <text x="666" y="248" fill="#64748b" font-size="10" text-anchor="middle">100</text>
+
+  <!-- Pointer at r=82 -> x = 364 + 82*3 = 610 -->
+  <line x1="610" y1="172" x2="610" y2="196" stroke="#d97706" stroke-width="2.5" marker-end="url(#arrow-gold)"/>
+  <rect x="364" y="262" width="300" height="42" rx="6" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>
+  <text x="514" y="280" fill="#92400e" font-size="11" text-anchor="middle">acc=40 (X) → acc=75 (X) → acc=95 (82 &lt; 95 적중!)</text>
+  <text x="514" y="296" fill="#b45309" font-size="11" font-weight="bold" text-anchor="middle">3번째 반복에서 탐색 종료</text>
+
+  <!-- Arrow 2 to 3 -->
+  <line x1="684" y1="196" x2="718" y2="196" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Step 3: Output Instance -->
+  <rect x="724" y="76" width="168" height="240" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="2"/>
+  <rect x="724" y="76" width="168" height="34" rx="8" fill="#d1fae5"/>
+  <rect x="724" y="100" width="168" height="10" fill="#d1fae5"/>
+  <text x="808" y="98" fill="#065f46" font-size="13" font-weight="bold" text-anchor="middle">3. 야생 개체 생성</text>
+
+  <circle cx="808" cy="158" r="32" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+  <text x="808" y="155" fill="#92400e" font-size="13" font-weight="bold" text-anchor="middle">부우부</text>
+  <text x="808" y="172" fill="#b45309" font-size="11" text-anchor="middle">No.163</text>
+
+  <rect x="738" y="204" width="140" height="96" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="808" y="224" fill="#0f172a" font-size="11" font-weight="bold" text-anchor="middle">new Pokemon()</text>
+  <text x="748" y="244" fill="#334155" font-size="11">• 종족: 부우부</text>
+  <text x="748" y="262" fill="#334155" font-size="11">• 레벨: Random(3~5)</text>
+  <text x="748" y="280" fill="#059669" font-size="11" font-weight="bold">→ 야생 배틀 돌입</text>
+
+  <!-- Footer Summary -->
+  <rect x="28" y="334" width="864" height="104" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="46" y="360" fill="#0f172a" font-size="13" font-weight="bold">핵심 동작 요약</text>
+  <text x="46" y="384" fill="#334155" font-size="12">• 시간대 연동: PokeGear.getTimeOfDay() 값(아침/낮/밤)에 따라 서로 다른 wildTable을 입력받아 생태계 변화를 구현함.</text>
+  <text x="46" y="405" fill="#334155" font-size="12">• 확률 비례 추출: 가중치가 클수록 누적 구간(acc)의 폭이 넓어져 난수 r이 해당 구간에 떨어질 확률이 정비례함.</text>
+  <text x="46" y="426" fill="#334155" font-size="12">• 성능 특성: 테이블 크기 N만큼 1회 선형 탐색하므로 시간 복잡도는 O(N)이며, 맵당 출현 종이 적어 즉시 처리됨.</text>
+</svg>

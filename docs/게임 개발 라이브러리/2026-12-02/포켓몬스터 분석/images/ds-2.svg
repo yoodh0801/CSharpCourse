@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 400" width="860" height="400">
+  <defs>
+    <style>
+      .title { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 18px; font-weight: bold; fill: #1e293b; }
+      .subtitle { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 13px; fill: #475569; }
+      .axis { font-family: 'Consolas', monospace; font-size: 13px; font-weight: bold; fill: #334155; }
+      .cell-txt { font-family: 'Malgun Gothic', sans-serif; font-size: 11px; font-weight: bold; fill: #1e293b; }
+      .legend-title { font-family: 'Malgun Gothic', sans-serif; font-size: 14px; font-weight: bold; fill: #0f172a; }
+      .legend-txt { font-family: 'Malgun Gothic', sans-serif; font-size: 12px; fill: #334155; }
+      .code-txt { font-family: 'Consolas', monospace; font-size: 11.5px; fill: #1e3a8a; }
+    </style>
+    <marker id="sight-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+    <marker id="move-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="860" height="400" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Title -->
+  <text x="30" y="38" class="title">② 2차원 배열 (Tile[y, x]) — 필드 맵 격자 타일 구조</text>
+  <text x="30" y="60" class="subtitle">좌표 (x, y) 인덱싱으로 이동 가능 여부(O(1)), 풀숲 조우(O(1)), 트레이너 직선 시야(O(K)) 판정</text>
+
+  <!-- Column Headers (x = 0..5) -->
+  <text x="115" y="92" text-anchor="middle" class="axis">x=0</text>
+  <text x="180" y="92" text-anchor="middle" class="axis">x=1</text>
+  <text x="245" y="92" text-anchor="middle" class="axis">x=2</text>
+  <text x="310" y="92" text-anchor="middle" class="axis">x=3</text>
+  <text x="375" y="92" text-anchor="middle" class="axis">x=4</text>
+  <text x="440" y="92" text-anchor="middle" class="axis">x=5</text>
+
+  <!-- Row Headers (y = 0..4) -->
+  <text x="68" y="132" text-anchor="end" class="axis">y=0</text>
+  <text x="68" y="187" text-anchor="end" class="axis">y=1</text>
+  <text x="68" y="242" text-anchor="end" class="axis">y=2</text>
+  <text x="68" y="297" text-anchor="end" class="axis">y=3</text>
+  <text x="68" y="352" text-anchor="end" class="axis">y=4</text>
+
+  <!-- Grid Cells (6 cols x 5 rows, cell size 63x53, gap 2) -->
+  <!-- Row y=0: Wall, Wall, Grass, Grass, Grass, Wall -->
+  <rect x="83" y="102" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="114.5" y="133" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="148" y="102" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="179.5" y="133" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="213" y="102" width="63" height="53" rx="4" fill="#bbf7d0" stroke="#22c55e"/>
+  <text x="244.5" y="133" text-anchor="middle" class="cell-txt">풀숲</text>
+  <rect x="278" y="102" width="63" height="53" rx="4" fill="#bbf7d0" stroke="#22c55e"/>
+  <text x="309.5" y="133" text-anchor="middle" class="cell-txt">풀숲</text>
+  <rect x="343" y="102" width="63" height="53" rx="4" fill="#bbf7d0" stroke="#22c55e"/>
+  <text x="374.5" y="133" text-anchor="middle" class="cell-txt">풀숲</text>
+  <rect x="408" y="102" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="439.5" y="133" text-anchor="middle" class="cell-txt">벽/나무</text>
+
+  <!-- Row y=1: Wall, Road, Road, Grass, Grass, Wall -->
+  <rect x="83" y="157" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="114.5" y="188" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="148" y="157" width="63" height="53" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="179.5" y="188" text-anchor="middle" class="cell-txt">길</text>
+  <rect x="213" y="157" width="63" height="53" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="244.5" y="188" text-anchor="middle" class="cell-txt">길</text>
+  <rect x="278" y="157" width="63" height="53" rx="4" fill="#bbf7d0" stroke="#22c55e"/>
+  <text x="309.5" y="188" text-anchor="middle" class="cell-txt">풀숲</text>
+  <rect x="343" y="157" width="63" height="53" rx="4" fill="#bbf7d0" stroke="#22c55e"/>
+  <text x="374.5" y="188" text-anchor="middle" class="cell-txt">풀숲</text>
+  <rect x="408" y="157" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="439.5" y="188" text-anchor="middle" class="cell-txt">벽/나무</text>
+
+  <!-- Row y=2: Wall, Trainer(NPC), Sight, Sight, Player, Wall -->
+  <rect x="83" y="212" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="114.5" y="243" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="148" y="212" width="63" height="53" rx="4" fill="#fee2e2" stroke="#ef4444" stroke-width="2"/>
+  <text x="179.5" y="236" text-anchor="middle" class="cell-txt" fill="#b91c1c">트레이너</text>
+  <text x="179.5" y="251" text-anchor="middle" class="cell-txt" fill="#b91c1c">(→ 시선)</text>
+  <rect x="213" y="212" width="63" height="53" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="244.5" y="243" text-anchor="middle" class="cell-txt">길</text>
+  <rect x="278" y="212" width="63" height="53" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="309.5" y="243" text-anchor="middle" class="cell-txt">길</text>
+  <rect x="343" y="212" width="63" height="53" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="374.5" y="236" text-anchor="middle" class="cell-txt" fill="#1d4ed8">플레이어</text>
+  <text x="374.5" y="251" text-anchor="middle" class="cell-txt" fill="#1d4ed8">(4, 2)</text>
+  <rect x="408" y="212" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="439.5" y="243" text-anchor="middle" class="cell-txt">벽/나무</text>
+
+  <!-- Row y=3: Wall, Road, Road, Water, Water, Wall -->
+  <rect x="83" y="267" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="114.5" y="298" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="148" y="267" width="63" height="53" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="179.5" y="298" text-anchor="middle" class="cell-txt">길</text>
+  <rect x="213" y="267" width="63" height="53" rx="4" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="244.5" y="298" text-anchor="middle" class="cell-txt">길</text>
+  <rect x="278" y="267" width="63" height="53" rx="4" fill="#bae6fd" stroke="#0284c7"/>
+  <text x="309.5" y="298" text-anchor="middle" class="cell-txt">물(파도타기)</text>
+  <rect x="343" y="267" width="63" height="53" rx="4" fill="#bae6fd" stroke="#0284c7"/>
+  <text x="374.5" y="298" text-anchor="middle" class="cell-txt">물(파도타기)</text>
+  <rect x="408" y="267" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="439.5" y="298" text-anchor="middle" class="cell-txt">벽/나무</text>
+
+  <!-- Row y=4: Wall x 6 -->
+  <rect x="83" y="322" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="114.5" y="353" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="148" y="322" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="179.5" y="353" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="213" y="322" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="244.5" y="353" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="278" y="322" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="309.5" y="353" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="343" y="322" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="374.5" y="353" text-anchor="middle" class="cell-txt">벽/나무</text>
+  <rect x="408" y="322" width="63" height="53" rx="4" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="439.5" y="353" text-anchor="middle" class="cell-txt">벽/나무</text>
+
+  <!-- Trainer Sight Line (x=1 -> x=4 on y=2) -->
+  <line x1="211" y1="224" x2="340" y2="224" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="5,3" marker-end="url(#sight-arrow)"/>
+  <!-- Player Move Up to Grass (4,2 -> 4,1) -->
+  <line x1="374.5" y1="212" x2="374.5" y2="195" stroke="#2563eb" stroke-width="2.5" marker-end="url(#move-arrow)"/>
+
+  <!-- Right Side Explanation Panel -->
+  <rect x="500" y="102" width="330" height="273" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="520" y="130" class="legend-title">타일 속성 및 주요 판정 로직</text>
+
+  <rect x="520" y="146" width="18" height="18" rx="3" fill="#bbf7d0" stroke="#22c55e"/>
+  <text x="546" y="159" class="legend-txt">풀숲 (IsTallGrass = true): 진입 시 조우 판정</text>
+
+  <rect x="520" y="174" width="18" height="18" rx="3" fill="#cbd5e1" stroke="#94a3b8"/>
+  <text x="546" y="187" class="legend-txt">벽/나무 (IsWalkable = false): 이동 차단</text>
+
+  <rect x="520" y="202" width="18" height="18" rx="3" fill="#bae6fd" stroke="#0284c7"/>
+  <text x="546" y="215" class="legend-txt">물 타일: 파도타기 상태일 때만 이동 허용</text>
+
+  <line x1="520" y1="234" x2="810" y2="234" stroke="#e2e8f0" stroke-width="1"/>
+
+  <text x="520" y="258" class="legend-title" fill="#1d4ed8">① 이동 및 조우 판정 — O(1)</text>
+  <text x="520" y="278" class="code-txt">tiles[1, 4].IsWalkable // true (이동 허용)</text>
+  <text x="520" y="295" class="code-txt">tiles[1, 4].IsTallGrass // true (조우 굴림)</text>
+
+  <text x="520" y="326" class="legend-title" fill="#b91c1c">② 트레이너 시야 탐색 — O(K)</text>
+  <text x="520" y="346" class="code-txt">tiles[2, 2..4] 직선 스캔 → (4, 2) 감지!</text>
+  <text x="520" y="363" class="legend-txt">느낌표(!) 출력 후 트레이너 배틀 강제 개시</text>
+</svg>

@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1050 885" width="1050" height="885">
+  <defs>
+    <style>
+      .bg { fill: #faf9f5; }
+      .title-text { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 20px; font-weight: 700; fill: #1f2937; }
+      .subtitle-text { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 12px; fill: #6b7280; }
+      .class-box { fill: #ffffff; stroke: #374151; stroke-width: 1.5; rx: 6; ry: 6; }
+      .class-header { fill: #f59e0b; stroke: #374151; stroke-width: 1.5; }
+      .class-name { font-family: 'Consolas', 'Malgun Gothic', sans-serif; font-size: 14px; font-weight: 700; fill: #111827; text-anchor: middle; }
+      .member-text { font-family: 'Consolas', 'Malgun Gothic', monospace; font-size: 11.5px; fill: #1f2937; }
+      .divider { stroke: #9ca3af; stroke-width: 1; }
+      .rel-line { stroke: #4b5563; stroke-width: 1.4; fill: none; }
+      .rel-dashed { stroke: #4b5563; stroke-width: 1.4; stroke-dasharray: 5,4; fill: none; }
+      .rel-label { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; font-size: 11px; fill: #374151; }
+      .mult-label { font-family: 'Consolas', monospace; font-size: 11px; font-weight: 700; fill: #b45309; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#4b5563" stroke-width="1.5"/>
+    </marker>
+    <marker id="comp" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto">
+      <path d="M 1 5 L 7 1 L 13 5 L 7 9 Z" fill="#374151" stroke="#374151" stroke-width="1"/>
+    </marker>
+    <marker id="aggr" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto">
+      <path d="M 1 5 L 7 1 L 13 5 L 7 9 Z" fill="#ffffff" stroke="#374151" stroke-width="1.3"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1050" height="885"/>
+
+  <text class="title-text" x="40" y="30">포켓몬스터 골드 — 클래스 다이어그램 (Class Diagram)</text>
+  <text class="subtitle-text" x="485" y="29">1-2 화면 요소 및 1-3 관찰 규칙 기반 객체지향 구조 설계</text>
+
+  <path class="rel-dashed" d="M 290 110 L 380 110" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="335" y="103" text-anchor="middle">조작 입력</text>
+  <path class="rel-dashed" d="M 165 194 L 165 330" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="172" y="265" text-anchor="start">확인/선택</text>
+  <path class="rel-dashed" d="M 40 140 L 18 140 L 18 640 L 40 640" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="24" y="495" text-anchor="start">커서 조작</text>
+  <path class="rel-line" d="M 650 110 L 740 110" marker-start="url(#comp)" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="695" y="103" text-anchor="middle">보유</text>
+  <text class="mult-label" x="664" y="124">1</text>
+  <text class="mult-label" x="725" y="124">1</text>
+  <path class="rel-line" d="M 515 244 L 515 310" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="523" y="280" text-anchor="start">이동/인카운트 판정</text>
+  <path class="rel-dashed" d="M 740 190 L 620 310" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="635" y="242" text-anchor="start">시간대 동기화</text>
+  <path class="rel-line" d="M 650 385 L 740 385" marker-start="url(#aggr)"/>
+  <text class="rel-label" x="695" y="378" text-anchor="middle">배치</text>
+  <text class="mult-label" x="666" y="399">1</text>
+  <text class="mult-label" x="712" y="399">0..*</text>
+  <path class="rel-dashed" d="M 780 310 L 650 195" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="728" y="265" text-anchor="start">시야 감지/배틀 신청</text>
+  <path class="rel-line" d="M 380 215 L 330 215 L 330 630 L 380 630" marker-start="url(#comp)"/>
+  <text class="rel-label" x="335" y="520" text-anchor="middle">파티 보유</text>
+  <text class="mult-label" x="362" y="208">1</text>
+  <text class="mult-label" x="350" y="623">1..6</text>
+  <path class="rel-line" d="M 870 494 L 870 528 L 610 528 L 610 570" marker-start="url(#comp)"/>
+  <text class="rel-label" x="740" y="521" text-anchor="middle">보유</text>
+  <text class="mult-label" x="856" y="510">1</text>
+  <text class="mult-label" x="616" y="560">1..6</text>
+  <path class="rel-dashed" d="M 290 650 L 380 650" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="335" y="643" text-anchor="middle">기술 실행/PP 차감</text>
+  <path class="rel-line" d="M 740 650 L 650 650" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="695" y="643" text-anchor="middle">상태 표시</text>
+  <path class="rel-dashed" d="M 165 580 L 165 474" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="172" y="530" text-anchor="start">배틀 로그 출력</text>
+
+  <!-- Class: InputHandler -->
+  <rect class="class-box" x="40" y="60" width="250" height="134"/>
+  <path class="class-header" d="M 46 60 L 284 60 Q 290 60 290 66 L 290 94 L 40 94 L 40 66 Q 40 60 46 60 Z"/>
+  <text class="class-name" x="165.0" y="82">InputHandler</text>
+  <text class="member-text" x="52" y="112">- pressedKeys: Set&lt;Key&gt;</text>
+  <text class="member-text" x="52" y="132">- isLocked: boolean</text>
+  <line class="divider" x1="40" y1="144" x2="290" y2="144"/>
+  <text class="member-text" x="52" y="162">+ pollInput(): Key</text>
+  <text class="member-text" x="52" y="182">+ setLock(state: boolean): void</text>
+
+  <!-- Class: Player -->
+  <rect class="class-box" x="380" y="40" width="270" height="214"/>
+  <path class="class-header" d="M 386 40 L 644 40 Q 650 40 650 46 L 650 74 L 380 74 L 380 46 Q 380 40 386 40 Z"/>
+  <text class="class-name" x="515.0" y="62">Player</text>
+  <text class="member-text" x="392" y="92">- posX: int</text>
+  <text class="member-text" x="392" y="112">- posY: int</text>
+  <text class="member-text" x="392" y="132">- direction: Direction</text>
+  <text class="member-text" x="392" y="152">- moveState: MoveMode</text>
+  <text class="member-text" x="392" y="172">- party: List&lt;Pokemon&gt;</text>
+  <line class="divider" x1="380" y1="184" x2="650" y2="184"/>
+  <text class="member-text" x="392" y="202">+ move(dir: Direction): void</text>
+  <text class="member-text" x="392" y="222">+ interact(): void</text>
+  <text class="member-text" x="392" y="242">+ throwBall(target: Pokemon): boolean</text>
+
+  <!-- Class: PokeGear -->
+  <rect class="class-box" x="740" y="40" width="260" height="174"/>
+  <path class="class-header" d="M 746 40 L 994 40 Q 1000 40 1000 46 L 1000 74 L 740 74 L 740 46 Q 740 40 746 40 Z"/>
+  <text class="class-name" x="870.0" y="62">PokeGear</text>
+  <text class="member-text" x="752" y="92">- dayOfWeek: Day</text>
+  <text class="member-text" x="752" y="112">- currentTime: Time</text>
+  <text class="member-text" x="752" y="132">- radioFreq: float</text>
+  <text class="member-text" x="752" y="152">- phoneBook: List&lt;NPC&gt;</text>
+  <line class="divider" x1="740" y1="164" x2="1000" y2="164"/>
+  <text class="member-text" x="752" y="182">+ getTimePeriod(): TimePeriod</text>
+  <text class="member-text" x="752" y="202">+ updateClock(): void</text>
+
+  <!-- Class: FieldMap -->
+  <rect class="class-box" x="380" y="310" width="270" height="174"/>
+  <path class="class-header" d="M 386 310 L 644 310 Q 650 310 650 316 L 650 344 L 380 344 L 380 316 Q 380 310 386 310 Z"/>
+  <text class="class-name" x="515.0" y="332">FieldMap</text>
+  <text class="member-text" x="392" y="362">- mapId: int</text>
+  <text class="member-text" x="392" y="382">- colorPalette: Palette</text>
+  <text class="member-text" x="392" y="402">- encounterRate: float</text>
+  <line class="divider" x1="380" y1="414" x2="650" y2="414"/>
+  <text class="member-text" x="392" y="432">+ checkWildEncounter(): Pokemon</text>
+  <text class="member-text" x="392" y="452">+ syncTimePalette(period: TimePeriod): void</text>
+  <text class="member-text" x="392" y="472">+ isWalkable(x: int, y: int): boolean</text>
+
+  <!-- Class: NPC -->
+  <rect class="class-box" x="740" y="310" width="260" height="194"/>
+  <path class="class-header" d="M 746 310 L 994 310 Q 1000 310 1000 316 L 1000 344 L 740 344 L 740 316 Q 740 310 746 310 Z"/>
+  <text class="class-name" x="870.0" y="332">NPC</text>
+  <text class="member-text" x="752" y="362">- posX: int</text>
+  <text class="member-text" x="752" y="382">- posY: int</text>
+  <text class="member-text" x="752" y="402">- direction: Direction</text>
+  <text class="member-text" x="752" y="422">- isDefeated: boolean</text>
+  <text class="member-text" x="752" y="442">- party: List&lt;Pokemon&gt;</text>
+  <line class="divider" x1="740" y1="454" x2="1000" y2="454"/>
+  <text class="member-text" x="752" y="472">+ detectPlayer(p: Player): boolean</text>
+  <text class="member-text" x="752" y="492">+ approachAndBattle(p: Player): void</text>
+
+  <!-- Class: DialogBox -->
+  <rect class="class-box" x="40" y="330" width="250" height="154"/>
+  <path class="class-header" d="M 46 330 L 284 330 Q 290 330 290 336 L 290 364 L 40 364 L 40 336 Q 40 330 46 330 Z"/>
+  <text class="class-name" x="165.0" y="352">DialogBox</text>
+  <text class="member-text" x="52" y="382">- currentText: String</text>
+  <text class="member-text" x="52" y="402">- charIndex: int</text>
+  <text class="member-text" x="52" y="422">- choiceCursor: int</text>
+  <line class="divider" x1="40" y1="434" x2="290" y2="434"/>
+  <text class="member-text" x="52" y="452">+ printText(msg: String): void</text>
+  <text class="member-text" x="52" y="472">+ selectChoice(): boolean</text>
+
+  <!-- Class: BattleMenu -->
+  <rect class="class-box" x="40" y="580" width="250" height="134"/>
+  <path class="class-header" d="M 46 580 L 284 580 Q 290 580 290 586 L 290 614 L 40 614 L 40 586 Q 40 580 46 580 Z"/>
+  <text class="class-name" x="165.0" y="602">BattleMenu</text>
+  <text class="member-text" x="52" y="632">- cursorIndex: int</text>
+  <text class="member-text" x="52" y="652">- movePPs: int[4]</text>
+  <line class="divider" x1="40" y1="664" x2="290" y2="664"/>
+  <text class="member-text" x="52" y="682">+ selectAction(): Action</text>
+  <text class="member-text" x="52" y="702">+ useMove(slot: int): Move</text>
+
+  <!-- Class: Pokemon -->
+  <rect class="class-box" x="380" y="570" width="270" height="234"/>
+  <path class="class-header" d="M 386 570 L 644 570 Q 650 570 650 576 L 650 604 L 380 604 L 380 576 Q 380 570 386 570 Z"/>
+  <text class="class-name" x="515.0" y="592">Pokemon</text>
+  <text class="member-text" x="392" y="622">- speciesId: int</text>
+  <text class="member-text" x="392" y="642">- level: int</text>
+  <text class="member-text" x="392" y="662">- currentHP: int</text>
+  <text class="member-text" x="392" y="682">- maxHP: int</text>
+  <text class="member-text" x="392" y="702">- status: StatusEffect</text>
+  <text class="member-text" x="392" y="722">- statStages: int[5]</text>
+  <line class="divider" x1="380" y1="734" x2="650" y2="734"/>
+  <text class="member-text" x="392" y="752">+ takeDamage(dmg: int): void</text>
+  <text class="member-text" x="392" y="772">+ isFainted(): boolean</text>
+  <text class="member-text" x="392" y="792">+ getSpeed(): int</text>
+
+  <!-- Class: BattleHUD -->
+  <rect class="class-box" x="740" y="580" width="260" height="134"/>
+  <path class="class-header" d="M 746 580 L 994 580 Q 1000 580 1000 586 L 1000 614 L 740 614 L 740 586 Q 740 580 746 580 Z"/>
+  <text class="class-name" x="870.0" y="602">BattleHUD</text>
+  <text class="member-text" x="752" y="632">- displayedHP: int</text>
+  <text class="member-text" x="752" y="652">- expRatio: float</text>
+  <line class="divider" x1="740" y1="664" x2="1000" y2="664"/>
+  <text class="member-text" x="752" y="682">+ render(p: Pokemon): void</text>
+  <text class="member-text" x="752" y="702">+ animateHP(targetHP: int): void</text>
+
+  <!-- Legend -->
+  <rect x="40" y="824" width="960" height="32" rx="4" fill="#f3f4f6" stroke="#d1d5db" stroke-width="1"/>
+  <text class="rel-label" x="55" y="844" font-weight="700">범례 (UML 표기):</text>
+  <line class="rel-line" x1="165" y1="840" x2="215" y2="840" marker-start="url(#comp)"/>
+  <text class="rel-label" x="222" y="844">합성 (Composition, 강한 소유)</text>
+  <line class="rel-line" x1="400" y1="840" x2="450" y2="840" marker-start="url(#aggr)"/>
+  <text class="rel-label" x="457" y="844">집합 (Aggregation, 포함)</text>
+  <line class="rel-line" x1="615" y1="840" x2="665" y2="840" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="672" y="844">연관 (Association)</text>
+  <line class="rel-dashed" x1="795" y1="840" x2="845" y2="840" marker-end="url(#arrow)"/>
+  <text class="rel-label" x="852" y="844">의존 (Dependency)</text>
+</svg>
