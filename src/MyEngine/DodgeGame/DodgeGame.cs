@@ -29,8 +29,6 @@ class DodgeGame : GameBase
     public DodgeGame() : base(Width, Height)
     {
         ShowStats = true;
-        Keys.Bind(ConsoleKey.LeftArrow, new MoveCommand(this, -1));
-        Keys.Bind(ConsoleKey.RightArrow, new MoveCommand(this, +1));
     }
 
     public void MovePlayer(int dx)
