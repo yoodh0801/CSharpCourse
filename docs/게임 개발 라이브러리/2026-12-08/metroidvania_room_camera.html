@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>메트로배니아 월드 공간 & 방(Room) 기반 카메라 시스템</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 16px;
+            background-color: #0b0d13;
+            color: #e2e8f0;
+            font-family: 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .header {
+            width: 960px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .title-area h1 {
+            margin: 0;
+            font-size: 19px;
+            color: #38bdf8;
+        }
+        .title-area p {
+            margin: 3px 0 0;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+        button {
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        button:active { transform: scale(0.97); }
+        .btn-download {
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            color: #090d16;
+        }
+        .btn-reset {
+            background-color: #334155;
+            color: #f8fafc;
+        }
+        .control-bar {
+            width: 960px;
+            background-color: #161b26;
+            border: 1px solid #263042;
+            border-radius: 8px;
+            padding: 10px 16px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+        .toggles {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+        label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+            color: #cbd5e1;
+        }
+        input[type="checkbox"] {
+            accent-color: #38bdf8;
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+        }
+        .warp-buttons {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+        .warp-btn {
+            padding: 4px 8px;
+            font-size: 11px;
+            background-color: #1e293b;
+            color: #94a3b8;
+            border: 1px solid #334155;
+            border-radius: 4px;
+        }
+        .warp-btn:hover {
+            background-color: #334155;
+            color: #fff;
+        }
+        canvas {
+            background-color: #06080c;
+            border: 2px solid #283548;
+            border-radius: 8px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+            display: block;
+        }
+        .legend {
+            width: 960px;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #94a3b8;
+            background: #131720;
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid #1e293b;
+        }
+        .key {
+            display: inline-block;
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 1px 6px;
+            border-radius: 4px;
+            border: 1px solid #334155;
+            font-family: monospace;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="title-area">
+        <h1>메트로배니아 통합 월드 &amp; 방(Room) 경계 기반 카메라 연출</h1>
+        <p>단일 월드 공간 내 논리적 방(Room) 구역 전환 · 줌/레터박스/진동 연출 · 스펠렁키식 Look Up &amp; Down</p>
+    </div>
+    <div class="btn-group">
+        <button class="btn-reset" id="resetBtn">처음 위치로</button>
+        <button class="btn-download" id="downloadBtn">HTML 다운로드</button>
+    </div>
+</div>
+
+<div class="control-bar">
+    <div class="toggles">
+        <label title="방 경계 밖을 카메라가 비추지 않도록 제한합니다.">
+            <input type="checkbox" id="chkRoomClamp" checked> 방 경계 클램핑
+        </label>
+        <label title="방 종류에 따라 줌 배율, 레터박스, 색조, 진입 진동을 연출합니다.">
+            <input type="checkbox" id="chkRoomFx" checked> 방 전용 카메라 연출
+        </label>
+        <label title="카메라 영역보다 세로(Y)로 넓은 방에서 위/아래 키를 누르면 시야를 이동합니다.">
+            <input type="checkbox" id="chkLookUD" checked> Look Up/Down (스펠렁키식)
+        </label>
+        <label title="월드 내 각 방의 영역 경계선과 미니맵을 화면에 표시합니다.">
+            <input type="checkbox" id="chkDebug" checked> 공간 디버그 &amp; 미니맵
+        </label>
+    </div>
+    <div class="warp-buttons">
+        <span style="color:#64748b; font-size:11px;">빠른 이동:</span>
+        <button class="warp-btn" onclick="warpTo(0)">1.통로</button>
+        <button class="warp-btn" onclick="warpTo(1)">2.전투방</button>
+        <button class="warp-btn" onclick="warpTo(2)">3.수직심연(Y확장)</button>
+        <button class="warp-btn" onclick="warpTo(3)">4.보물방</button>
+        <button class="warp-btn" onclick="warpTo(4)">5.함정방</button>
+        <button class="warp-btn" onclick="warpTo(5)">6.보스방</button>
+    </div>
+</div>
+
+<canvas id="gameCanvas" width="960" height="540"></canvas>
+
+<div class="legend">
+    <div>이동: <span class="key">←</span> <span class="key">→</span> | 점프(이단점프): <span class="key">Space</span> 또는 <span class="key">Z</span> | 공격: <span class="key">X</span></div>
+    <div>시야 탐색(수직 심연 방에서 정지 시): <span class="key">↑</span> (Look Up) / <span class="key">↓</span> (Look Down)</div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const VIEW_W = canvas.width;   // 960
+const VIEW_H = canvas.height;  // 540
+
+// UI 체크박스
+const chkRoomClamp = document.getElementById('chkRoomClamp');
+const chkRoomFx    = document.getElementById('chkRoomFx');
+const chkLookUD    = document.getElementById('chkLookUD');
+const chkDebug     = document.getElementById('chkDebug');
+
+// ============================================================================
+// 1. 통합 월드 공간 및 방(Room) 정의
+// ============================================================================
+const WORLD = {
+    width: 3840,
+    height: 1620,
+    gravity: 0.58
+};
+
+const ROOMS = [
+    {
+        id: 'corridor_start',
+        name: '고대 회랑 (이동 통로 방)',
+        type: 'corridor',
+        x: 0, y: 0, width: 960, height: 540,
+        zoom: 1.0,
+        letterbox: 0,
+        accentColor: '#38bdf8',
+        bgTint: 'rgba(15, 23, 42, 0.25)',
+        shakeOnEnter: 0,
+        desc: '뷰포트(960x540)와 동일한 기본 통로 구역입니다.'
+    },
+    {
+        id: 'combat_hall',
+        name: '붉은 투기장 (전투 방)',
+        type: 'combat',
+        x: 960, y: 0, width: 1200, height: 540,
+        zoom: 0.96,
+        letterbox: 14,
+        accentColor: '#f87171',
+        bgTint: 'rgba(127, 29, 29, 0.18)',
+        shakeOnEnter: 6,
+        desc: '가로로 확장된 전투 구역: 미세 줌아웃으로 적의 동선을 확보합니다.'
+    },
+    {
+        id: 'vertical_abyss',
+        name: '깊은 수직 수갱 (Y축 확장 탐색 방)',
+        type: 'vertical',
+        x: 2160, y: 0, width: 960, height: 1080,
+        zoom: 1.0,
+        letterbox: 0,
+        accentColor: '#34d399',
+        bgTint: 'rgba(6, 78, 59, 0.20)',
+        shakeOnEnter: 0,
+        desc: '세로(1080px)가 카메라보다 2배 넓은 방: ↑/↓ 키로 Look Up/Down 작동!'
+    },
+    {
+        id: 'treasure_sanctum',
+        name: '잊혀진 성소 (보물 방)',
+        type: 'treasure',
+        x: 3120, y: 0, width: 720, height: 540,
+        zoom: 1.12,
+        letterbox: 22,
+        accentColor: '#fbbf24',
+        bgTint: 'rgba(120, 53, 15, 0.22)',
+        shakeOnEnter: 0,
+        desc: '좁고 아담한 보물 방: 줌인(1.12x)과 황금빛 연출로 유물에 집중합니다.'
+    },
+    {
+        id: 'trap_gauntlet',
+        name: '가시 시계탑 (함정 방)',
+        type: 'trap',
+        x: 960, y: 540, width: 1200, height: 540,
+        zoom: 1.04,
+        letterbox: 16,
+        accentColor: '#c084fc',
+        bgTint: 'rgba(88, 28, 135, 0.22)',
+        shakeOnEnter: 4,
+        desc: '함정 밀집 구역: 근접 줌인(1.04x)과 경고 펄스로 긴장감을 높입니다.'
+    },
+    {
+        id: 'boss_cathedral',
+        name: '심연의 왕좌 (보스 방)',
+        type: 'boss',
+        x: 2160, y: 1080, width: 1680, height: 540,
+        zoom: 0.85,
+        letterbox: 46,
+        accentColor: '#fb7185',
+        bgTint: 'rgba(136, 19, 55, 0.28)',
+        shakeOnEnter: 16,
+        desc: '거대 보스 아레나: 와이드 줌아웃(0.85x), 시네마틱 레터박스, 진입 진동 연출'
+    }
+];
+
+// ============================================================================
+// 2. 월드 지형(Platforms), 함정, 적, 보물, 보스 배치
+// ============================================================================
+const platforms = [
+    // [Room 1: 이동 통로 방] (x: 0~960, y: 0~540)
+    { x: 0, y: 460, w: 960, h: 80, color: '#1e293b' },
+    { x: 0, y: 0, w: 40, h: 540, color: '#1e293b' },
+    { x: 0, y: 0, w: 960, h: 40, color: '#1e293b' },
+    { x: 260, y: 360, w: 140, h: 18, color: '#334155' },
+    { x: 520, y: 290, w: 160, h: 18, color: '#334155' },
+    { x: 760, y: 370, w: 140, h: 18, color: '#334155' },
+
+    // [Room 2: 전투 방] (x: 960~2160, y: 0~540)
+    { x: 960, y: 460, w: 1200, h: 80, color: '#271c24' },
+    { x: 960, y: 0, w: 1200, h: 40, color: '#271c24' },
+    { x: 1140, y: 340, w: 180, h: 18, color: '#4c1d2e' },
+    { x: 1470, y: 260, w: 220, h: 18, color: '#4c1d2e' },
+    { x: 1820, y: 340, w: 180, h: 18, color: '#4c1d2e' },
+
+    // [Room 3: 수직 심연 방] (x: 2160~3120, y: 0~1080)
+    { x: 2160, y: 0, w: 960, h: 40, color: '#132a28' },
+    { x: 2160, y: 460, w: 240, h: 24, color: '#1e3f3b' },
+    { x: 2540, y: 460, w: 580, h: 24, color: '#1e3f3b' },
+    { x: 2240, y: 610, w: 240, h: 20, color: '#1e3f3b' },
+    { x: 2620, y: 740, w: 250, h: 20, color: '#1e3f3b' },
+    { x: 2240, y: 880, w: 240, h: 20, color: '#1e3f3b' },
+    { x: 2160, y: 1020, w: 960, h: 60, color: '#132a28' },
+    { x: 3080, y: 460, w: 40, h: 620, color: '#132a28' },
+
+    // [Room 4: 보물 방] (x: 3120~3840, y: 0~540)
+    { x: 3120, y: 460, w: 720, h: 80, color: '#2d2315' },
+    { x: 3120, y: 0, w: 720, h: 40, color: '#2d2315' },
+    { x: 3800, y: 0, w: 40, h: 540, color: '#2d2315' },
+    { x: 3360, y: 370, w: 240, h: 18, color: '#78350f' },
+
+    // [Room 5: 함정 방] (x: 960~2160, y: 540~1080)
+    { x: 960, y: 540, w: 40, h: 540, color: '#241734' },
+    { x: 960, y: 1020, w: 1200, h: 60, color: '#241734' },
+    { x: 1880, y: 890, w: 200, h: 20, color: '#4c1d95' },
+    { x: 1560, y: 820, w: 180, h: 20, color: '#4c1d95' },
+    { x: 1240, y: 890, w: 180, h: 20, color: '#4c1d95' },
+    { x: 1030, y: 760, w: 140, h: 20, color: '#4c1d95' },
+
+    // [Room 6: 보스 방] (x: 2160~3840, y: 1080~1620)
+    { x: 2160, y: 1080, w: 40, h: 400, color: '#2a121d' },
+    { x: 2160, y: 1550, w: 1680, h: 70, color: '#2a121d' },
+    { x: 3800, y: 1080, w: 40, h: 540, color: '#2a121d' },
+    { x: 2450, y: 1410, w: 200, h: 18, color: '#881337' },
+    { x: 2900, y: 1330, w: 240, h: 18, color: '#881337' },
+    { x: 3380, y: 1410, w: 200, h: 18, color: '#881337' }
+];
+
+// 가시 함정 (함정 방)
+const spikes = [
+    { x: 1300, y: 1002, w: 180, h: 18 },
+    { x: 1620, y: 1002, w: 200, h: 18 }
+];
+
+// 적 (전투 방)
+let enemies = [
+    { x: 1220, y: 420, w: 34, h: 40, vx: 2.2, minX: 1050, maxX: 1450, hp: 3, maxHp: 3 },
+    { x: 1550, y: 220, w: 34, h: 40, vx: -1.8, minX: 1475, maxX: 1650, hp: 3, maxHp: 3 },
+    { x: 1850, y: 420, w: 34, h: 40, vx: 2.5, minX: 1650, maxX: 2080, hp: 3, maxHp: 3 }
+];
+
+// 보물 상자 & 유물
+const treasures = [
+    { x: 3460, y: 334, w: 40, h: 36, opened: false, label: '고대의 심장 유물' },
+    { x: 1075, y: 724, w: 40, h: 36, opened: false, label: '그림자 시계 태엽' }
+];
+
+// 보스 (보스 방)
+const boss = {
+    x: 3350, y: 1430, w: 96, h: 120,
+    vx: -2.0, minX: 2400, maxX: 3650,
+    hp: 20, maxHp: 20,
+    pulse: 0
+};
+
+// ============================================================================
+// 3. 플레이어 및 카메라 상태 객체
+// ============================================================================
+const player = {
+    x: 120, y: 380,
+    w: 30, h: 44,
+    vx: 0, vy: 0,
+    speed: 5.4,
+    jumpPower: -12.6,
+    grounded: false,
+    jumpsLeft: 2,
+    facing: 1,
+    attackTimer: 0,
+    invulnTimer: 0
+};
+
+const camera = {
+    x: 0,
+    y: 0,
+    zoom: 1.0,
+    letterbox: 0,
+    lookOffsetY: 0,
+    lookHoldTimer: 0,
+    shakeTimer: 0,
+    shakeIntensity: 0,
+    currentRoom: ROOMS[0],
+    roomBannerTimer: 0
+};
+
+const keys = {};
+window.addEventListener('keydown', e => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+    }
+    if (!keys[e.code]) {
+        if (e.code === 'Space' || e.code === 'KeyZ') {
+            if (player.jumpsLeft > 0) {
+                player.vy = player.jumpPower;
+                player.grounded = false;
+                player.jumpsLeft--;
+            }
+        }
+        if (e.code === 'KeyX' && player.attackTimer <= 0) {
+            player.attackTimer = 14;
+        }
+    }
+    keys[e.code] = true;
+});
+window.addEventListener('keyup', e => {
+    keys[e.code] = false;
+});
+
+function warpTo(roomIndex) {
+    const spawns = [
+        { x: 120, y: 380 },
+        { x: 1030, y: 380 },
+        { x: 2240, y: 380 },
+        { x: 3180, y: 380 },
+        { x: 2050, y: 820 },
+        { x: 2260, y: 1460 }
+    ];
+    const sp = spawns[roomIndex];
+    player.x = sp.x;
+    player.y = sp.y;
+    player.vx = 0;
+    player.vy = 0;
+    camera.lookOffsetY = 0;
+}
+
+document.getElementById('resetBtn').addEventListener('click', () => warpTo(0));
+
+// ============================================================================
+// 4. 공간 판별 및 업데이트 로직
+// ============================================================================
+function detectCurrentRoom() {
+    const cx = player.x + player.w / 2;
+    const cy = player.y + player.h / 2;
+
+    for (const room of ROOMS) {
+        if (cx >= room.x && cx <= room.x + room.width &&
+            cy >= room.y && cy <= room.y + room.height) {
+            return room;
+        }
+    }
+    return camera.currentRoom;
+}
+
+function onEnterRoom(newRoom) {
+    camera.currentRoom = newRoom;
+    camera.roomBannerTimer = 150;
+    camera.lookOffsetY = 0;
+    camera.lookHoldTimer = 0;
+
+    if (chkRoomFx.checked && newRoom.shakeOnEnter > 0) {
+        camera.shakeTimer = 22;
+        camera.shakeIntensity = newRoom.shakeOnEnter;
+    }
+}
+
+function updatePlayer() {
+    if (keys['ArrowLeft']) {
+        player.vx = -player.speed;
+        player.facing = -1;
+    } else if (keys['ArrowRight']) {
+        player.vx = player.speed;
+        player.facing = 1;
+    } else {
+        player.vx = 0;
+    }
+
+    player.vy += WORLD.gravity;
+    if (player.vy > 16) player.vy = 16;
+
+    // X 이동 및 충돌
+    player.x += player.vx;
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.w > WORLD.width) player.x = WORLD.width - player.w;
+
+    for (const p of platforms) {
+        if (rectOverlap(player.x, player.y, player.w, player.h, p.x, p.y, p.w, p.h)) {
+            if (player.vx > 0) player.x = p.x - player.w;
+            else if (player.vx < 0) player.x = p.x + p.w;
+        }
+    }
+
+    // Y 이동 및 충돌
+    player.y += player.vy;
+    player.grounded = false;
+
+    for (const p of platforms) {
+        if (rectOverlap(player.x, player.y, player.w, player.h, p.x, p.y, p.w, p.h)) {
+            if (player.vy > 0) {
+                player.y = p.y - player.h;
+                player.vy = 0;
+                player.grounded = true;
+                player.jumpsLeft = 2;
+            } else if (player.vy < 0) {
+                player.y = p.y + p.h;
+                player.vy = 0;
+            }
+        }
+    }
+
+    // 가시 함정 체크
+    for (const sp of spikes) {
+        if (rectOverlap(player.x, player.y, player.w, player.h, sp.x, sp.y, sp.w, sp.h)) {
+            player.x = 2050;
+            player.y = 820;
+            player.vy = 0;
+            camera.shakeTimer = 15;
+            camera.shakeIntensity = 8;
+        }
+    }
+
+    // 보물 상자 열기
+    for (const tr of treasures) {
+        if (!tr.opened && rectOverlap(player.x, player.y, player.w, player.h, tr.x - 10, tr.y - 10, tr.w + 20, tr.h + 20)) {
+            tr.opened = true;
+            camera.shakeTimer = 10;
+            camera.shakeIntensity = 4;
+        }
+    }
+
+    if (player.attackTimer > 0) player.attackTimer--;
+    if (player.invulnTimer > 0) player.invulnTimer--;
+}
+
+function updateEntities() {
+    const atkBox = player.attackTimer > 0 ? {
+        x: player.facing === 1 ? player.x + player.w : player.x - 46,
+        y: player.y + 4,
+        w: 46,
+        h: 36
+    } : null;
+
+    // 적 업데이트
+    for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        e.x += e.vx;
+        if (e.x < e.minX || e.x + e.w > e.maxX) e.vx *= -1;
+
+        if (atkBox && player.attackTimer === 12 && rectOverlap(atkBox.x, atkBox.y, atkBox.w, atkBox.h, e.x, e.y, e.w, e.h)) {
+            e.hp--;
+            camera.shakeTimer = 6;
+            camera.shakeIntensity = 4;
+        }
+    }
+
+    // 보스 업데이트
+    if (boss.hp > 0) {
+        boss.pulse += 0.06;
+        if (camera.currentRoom.id === 'boss_cathedral') {
+            boss.x += boss.vx;
+            if (boss.x < boss.minX || boss.x + boss.w > boss.maxX) boss.vx *= -1;
+        }
+        if (atkBox && player.attackTimer === 12 && rectOverlap(atkBox.x, atkBox.y, atkBox.w, atkBox.h, boss.x, boss.y, boss.w, boss.h)) {
+            boss.hp--;
+            camera.shakeTimer = 8;
+            camera.shakeIntensity = 6;
+        }
+    }
+}
+
+// ============================================================================
+// 5. 핵심 카메라 업데이트 (Room Bounds + FX + Spelunky Look Up/Down)
+// ============================================================================
+function updateCamera() {
+    const detectedRoom = detectCurrentRoom();
+    if (detectedRoom.id !== camera.currentRoom.id) {
+        onEnterRoom(detectedRoom);
+    }
+    const room = camera.currentRoom;
+
+    // 1) 방 타입에 따른 목표 줌 & 레터박스 보간
+    const targetZoom = chkRoomFx.checked ? room.zoom : 1.0;
+    const targetLetterbox = chkRoomFx.checked ? room.letterbox : 0;
+    camera.zoom += (targetZoom - camera.zoom) * 0.08;
+    camera.letterbox += (targetLetterbox - camera.letterbox) * 0.1;
+
+    // 현재 줌 배율이 반영된 실제 월드 가시 영역 크기
+    const effW = VIEW_W / camera.zoom;
+    const effH = VIEW_H / camera.zoom;
+
+    // 2) 스펠렁키식 Look Up / Look Down (Y축이 카메라 영역보다 넓은 방에서 작동)
+    const isRoomTallerThanCam = room.height > effH + 20;
+    const isStandingStill = player.grounded && Math.abs(player.vx) < 0.1;
+    let targetLookY = 0;
+
+    if (chkLookUD.checked && isRoomTallerThanCam && isStandingStill) {
+        if (keys['ArrowDown']) {
+            camera.lookHoldTimer++;
+            if (camera.lookHoldTimer > 14) targetLookY = 230;
+        } else if (keys['ArrowUp']) {
+            camera.lookHoldTimer++;
+            if (camera.lookHoldTimer > 14) targetLookY = -230;
+        } else {
+            camera.lookHoldTimer = 0;
+        }
+    } else {
+        camera.lookHoldTimer = 0;
+    }
+    camera.lookOffsetY += (targetLookY - camera.lookOffsetY) * 0.09;
+
+    // 3) 기본 목표 카메라 위치 (플레이어 중심 + Look 오프셋)
+    const playerCenterX = player.x + player.w / 2;
+    const playerCenterY = player.y + player.h / 2;
+
+    let targetX = playerCenterX - effW / 2;
+    let targetY = playerCenterY - effH / 2 + camera.lookOffsetY;
+
+    // 4) 방 경계 클램핑 (Room Bounds Clamping)
+    if (chkRoomClamp.checked) {
+        if (room.width <= effW) {
+            targetX = room.x + (room.width - effW) / 2;
+        } else {
+            targetX = Math.max(room.x, Math.min(targetX, room.x + room.width - effW));
+        }
+
+        if (room.height <= effH) {
+            targetY = room.y + (room.height - effH) / 2;
+        } else {
+            targetY = Math.max(room.y, Math.min(targetY, room.y + room.height - effH));
+        }
+    }
+
+    // 부드러운 추적
+    camera.x += (targetX - camera.x) * 0.14;
+    camera.y += (targetY - camera.y) * 0.14;
+
+    if (camera.shakeTimer > 0) camera.shakeTimer--;
+    if (camera.roomBannerTimer > 0) camera.roomBannerTimer--;
+}
+
+function rectOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+}
+
+// ============================================================================
+// 6. 렌더링
+// ============================================================================
+function draw() {
+    ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+
+    let shakeX = 0, shakeY = 0;
+    if (camera.shakeTimer > 0) {
+        shakeX = (Math.random() - 0.5) * camera.shakeIntensity * 2;
+        shakeY = (Math.random() - 0.5) * camera.shakeIntensity * 2;
+    }
+
+    ctx.save();
+    // 줌 및 카메라 오프셋 변환
+    ctx.scale(camera.zoom, camera.zoom);
+    ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
+
+    // 1) 각 방의 배경 영역 및 분위기 틴트
+    for (const r of ROOMS) {
+        ctx.fillStyle = r.bgTint;
+        ctx.fillRect(r.x, r.y, r.width, r.height);
+
+        // 배경 그리드
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+        ctx.lineWidth = 1;
+        for (let gx = r.x; gx <= r.x + r.width; gx += 120) {
+            ctx.beginPath(); ctx.moveTo(gx, r.y); ctx.lineTo(gx, r.y + r.height); ctx.stroke();
+        }
+        for (let gy = r.y; gy <= r.y + r.height; gy += 120) {
+            ctx.beginPath(); ctx.moveTo(r.x, gy); ctx.lineTo(r.x + r.width, gy); ctx.stroke();
+        }
+
+        // 방 경계선 디버그 표시
+        if (chkDebug.checked) {
+            ctx.strokeStyle = r.id === camera.currentRoom.id ? r.accentColor : 'rgba(100, 116, 139, 0.35)';
+            ctx.lineWidth = r.id === camera.currentRoom.id ? 3 : 1.5;
+            ctx.setLineDash([10, 6]);
+            ctx.strokeRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4);
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = r.accentColor;
+            ctx.font = 'bold 14px Malgun Gothic';
+            ctx.fillText(`[ROOM] ${r.name} (${r.width}x${r.height})`, r.x + 20, r.y + 66);
+        }
+    }
+
+    // 2) 수직 방 안내 텍스트
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.7)';
+    ctx.font = '14px Malgun Gothic';
+    ctx.fillText('▼ 아래 절벽을 확인하려면 정지 상태에서 [↓] 키를 길게 누르세요 (Look Down)', 2260, 435);
+    ctx.fillText('▲ 위쪽 경로를 확인하려면 정지 상태에서 [↑] 키를 길게 누르세요 (Look Up)', 2260, 995);
+
+    // 3) 지형 발판
+    for (const p of platforms) {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+    }
+
+    // 4) 가시 함정
+    ctx.fillStyle = '#e879f9';
+    for (const sp of spikes) {
+        const count = Math.floor(sp.w / 18);
+        for (let i = 0; i < count; i++) {
+            const sx = sp.x + i * 18;
+            ctx.beginPath();
+            ctx.moveTo(sx, sp.y + sp.h);
+            ctx.lineTo(sx + 9, sp.y);
+            ctx.lineTo(sx + 18, sp.y + sp.h);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+
+    // 5) 보물 상자
+    for (const tr of treasures) {
+        if (!tr.opened) {
+            const grad = ctx.createRadialGradient(tr.x + 20, tr.y + 18, 4, tr.x + 20, tr.y + 18, 55);
+            grad.addColorStop(0, 'rgba(251, 191, 36, 0.35)');
+            grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(tr.x - 40, tr.y - 40, 120, 120);
+        }
+        ctx.fillStyle = tr.opened ? '#64748b' : '#f59e0b';
+        ctx.fillRect(tr.x, tr.y, tr.w, tr.h);
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(tr.x, tr.y, tr.w, tr.h);
+        if (tr.opened) {
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 12px Malgun Gothic';
+            ctx.fillText(`★ ${tr.label} 획득!`, tr.x - 35, tr.y - 12);
+        }
+    }
+
+    // 6) 적 렌더링
+    for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(e.x, e.y, e.w, e.h);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(e.x, e.y - 8, e.w, 4);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(e.x, e.y - 8, e.w * (e.hp / e.maxHp), 4);
+    }
+
+    // 7) 보스 렌더링
+    if (boss.hp > 0) {
+        const glow = 10 + Math.sin(boss.pulse) * 6;
+        ctx.shadowColor = '#fb7185';
+        ctx.shadowBlur = glow;
+        ctx.fillStyle = '#be123c';
+        ctx.fillRect(boss.x, boss.y, boss.w, boss.h);
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#ffe4e6';
+        ctx.fillRect(boss.x + 18, boss.y + 28, 16, 10);
+        ctx.fillRect(boss.x + 62, boss.y + 28, 16, 10);
+    }
+
+    // 8) 플레이어 및 검기 이펙트
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.fillStyle = '#f8fafc';
+    const eyeX = player.facing === 1 ? player.x + 18 : player.x + 4;
+    ctx.fillRect(eyeX, player.y + 10, 8, 6);
+
+    if (player.attackTimer > 0) {
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.65)';
+        const slashX = player.facing === 1 ? player.x + player.w : player.x - 46;
+        ctx.fillRect(slashX, player.y + 4, 46, 36);
+    }
+
+    ctx.restore();
+
+    // ========================================================================
+    // 7. 화면 고정 UI & 시네마틱 오버레이
+    // ========================================================================
+    const room = camera.currentRoom;
+
+    // 방 테마 비네팅 테두리
+    if (chkRoomFx.checked) {
+        ctx.strokeStyle = room.accentColor;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, VIEW_W - 6, VIEW_H - 6);
+        ctx.globalAlpha = 1.0;
+    }
+
+    // 시네마틱 레터박스
+    if (camera.letterbox > 0.5) {
+        ctx.fillStyle = '#030508';
+        ctx.fillRect(0, 0, VIEW_W, camera.letterbox);
+        ctx.fillRect(0, VIEW_H - camera.letterbox, VIEW_W, camera.letterbox);
+    }
+
+    // 방 진입 배너
+    if (camera.roomBannerTimer > 0) {
+        const alpha = Math.min(1, camera.roomBannerTimer / 30);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = 'rgba(9, 13, 22, 0.85)';
+        ctx.fillRect(VIEW_W / 2 - 220, camera.letterbox + 18, 440, 56);
+        ctx.strokeStyle = room.accentColor;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(VIEW_W / 2 - 220, camera.letterbox + 18, 440, 56);
+
+        ctx.fillStyle = room.accentColor;
+        ctx.font = 'bold 17px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText(room.name, VIEW_W / 2, camera.letterbox + 42);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '12px Malgun Gothic';
+        ctx.fillText(room.desc, VIEW_W / 2, camera.letterbox + 62);
+        ctx.restore();
+    }
+
+    // Look Up / Down 인디케이터
+    if (Math.abs(camera.lookOffsetY) > 15) {
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.9)';
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'center';
+        const label = camera.lookOffsetY > 0 ? '▼ LOOKING DOWN ▼' : '▲ LOOKING UP ▲';
+        ctx.fillText(label, VIEW_W / 2, camera.lookOffsetY > 0 ? VIEW_H - 20 : 28);
+        ctx.textAlign = 'left';
+    }
+
+    // 보스 방 하단 체력 바
+    if (room.id === 'boss_cathedral' && boss.hp > 0) {
+        const barW = 460;
+        const bx = (VIEW_W - barW) / 2;
+        const by = VIEW_H - camera.letterbox - 28;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(bx - 4, by - 4, barW + 8, 20);
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(bx, by, barW * (boss.hp / boss.maxHp), 12);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 11px Malgun Gothic';
+        ctx.textAlign = 'center';
+        ctx.fillText(`심연의 수호자 (${boss.hp} / ${boss.maxHp})`, VIEW_W / 2, by - 8);
+        ctx.textAlign = 'left';
+    }
+
+    // 월드 미니맵 & 상태 표시
+    if (chkDebug.checked) {
+        const mapScale = 0.055;
+        const mapW = WORLD.width * mapScale;
+        const mapH = WORLD.height * mapScale;
+        const mx = VIEW_W - mapW - 14;
+        const my = camera.letterbox + 14;
+
+        ctx.fillStyle = 'rgba(6, 8, 12, 0.85)';
+        ctx.fillRect(mx - 4, my - 4, mapW + 8, mapH + 8);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(mx - 4, my - 4, mapW + 8, mapH + 8);
+
+        for (const r of ROOMS) {
+            ctx.fillStyle = r.id === room.id ? 'rgba(56, 189, 248, 0.25)' : 'rgba(30, 41, 59, 0.6)';
+            ctx.fillRect(mx + r.x * mapScale, my + r.y * mapScale, r.width * mapScale, r.height * mapScale);
+            ctx.strokeStyle = r.accentColor;
+            ctx.strokeRect(mx + r.x * mapScale, my + r.y * mapScale, r.width * mapScale, r.height * mapScale);
+        }
+
+        // 현재 카메라 뷰포트 사각형
+        const effW = VIEW_W / camera.zoom;
+        const effH = VIEW_H / camera.zoom;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(mx + camera.x * mapScale, my + camera.y * mapScale, effW * mapScale, effH * mapScale);
+
+        // 플레이어 점
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(mx + player.x * mapScale - 2, my + player.y * mapScale - 2, 4, 4);
+
+        // 좌측 상단 상태 정보
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '12px monospace';
+        ctx.fillText(`Room : ${room.id} (${room.width}x${room.height})`, 14, camera.letterbox + 22);
+        ctx.fillText(`Zoom : ${camera.zoom.toFixed(2)}x | LookY : ${Math.round(camera.lookOffsetY)}px`, 14, camera.letterbox + 38);
+    }
+}
+
+function loop() {
+    updatePlayer();
+    updateEntities();
+    updateCamera();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+// HTML 다운로드 기능
+document.getElementById('downloadBtn').addEventListener('click', () => {
+    const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'metroidvania_room_camera.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+});
+
+loop();
+</script>
+</body>
+</html>

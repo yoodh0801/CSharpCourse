@@ -67,7 +67,7 @@ class PlayScene : Scene
 
     public void GameOver()
     {
-        ChangeTo(new ResultScene(false, _time));
+        ChangeTo(new ResultScene(false, _time, new PlayScene()));
     }
 
     public override void Input(ConsoleKey key)
@@ -82,7 +82,7 @@ class PlayScene : Scene
         _time += deltaTime;
         if (_time >= GoalSeconds)
         {
-            ChangeTo(new ResultScene(true, _time));
+            ChangeTo(new ResultScene(true, _time, new PlayScene()));
             return;
         }
         _spawnTimer -= deltaTime;
@@ -94,7 +94,7 @@ class PlayScene : Scene
         foreach (GameObject obj in World)                // 충돌은 아직 직접 (v0.7.0에서 바뀐다)
         {
             if (obj.Name == "rock" && (int)obj.Y == (int)_player.Y && (int)obj.X == (int)_player.X)
-                ChangeTo(new ResultScene(false, _time));  // 규칙 4
+                ChangeTo(new ResultScene(true, _time, new PlayScene()));
         }
 
         for (int i = _rocks.Count - 1; i >= 0; i--)
@@ -102,7 +102,7 @@ class PlayScene : Scene
             Rock rock = _rocks[i];
             rock.Y += RockSpeed * deltaTime;
             if ((int)rock.Y == Arena.Height - 1 && rock.X == _playerX)
-                ChangeTo(new ResultScene(false, _time));  // 규칙 4
+                ChangeTo(new ResultScene(true, _time, new PlayScene()));
             if (rock.Y >= Arena.Height) _rocks.RemoveAt(i);
         }
     }
@@ -119,5 +119,25 @@ class PlayScene : Scene
         screen.DrawText(0, 0, $"TIME {(int)_time}/{(int)GoalSeconds}");
         screen.DrawText(0, 1, $"P: pause  OBJ {World.Count}");
         screen.DrawText(0, 2, $"NEW {_created} REUSE {_rockPool.ReuseCount}");
+    }
+}
+
+// 한 칸 걷기 명령 (v0.11.0 데모)
+class StepCommand : ICommand
+{
+    private readonly ExploreScene _scene;
+    private readonly int _dx;
+    private readonly int _dy;
+
+    public StepCommand(ExploreScene scene, int dx, int dy)
+    {
+        _scene = scene;
+        _dx = dx;
+        _dy = dy;
+    }
+
+    public void Execute()
+    {
+        _scene.Step(_dx, _dy);
     }
 }

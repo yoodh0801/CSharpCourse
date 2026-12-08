@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오리와 눈먼 숲 스타일 패럴랙스 & 플랫폼 스냅 플랫포머</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: #060b14;
+            color: #d8f3ff;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 18px;
+        }
+        .top-bar {
+            width: 960px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .title-box h1 {
+            font-size: 19px;
+            color: #72efdd;
+            text-shadow: 0 0 12px rgba(114, 239, 221, 0.45);
+            letter-spacing: -0.3px;
+        }
+        .title-box p {
+            font-size: 12px;
+            color: #8ea8c3;
+            margin-top: 3px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            background: linear-gradient(135deg, #2ec4b6, #3a86ff);
+            color: #04101c;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(46, 196, 182, 0.25);
+            transition: transform 0.15s, filter 0.15s;
+        }
+        button:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+        .panel {
+            width: 960px;
+            background: rgba(13, 25, 42, 0.9);
+            border: 1px solid #1d3557;
+            border-radius: 8px;
+            padding: 10px 16px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+        .toggles {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+        label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+            color: #caf0f8;
+        }
+        input[type="checkbox"] {
+            accent-color: #48cae4;
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+        }
+        .controls-hint {
+            color: #90e0ef;
+            font-size: 12px;
+        }
+        .controls-hint span {
+            background: #1b263b;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid #415a77;
+            color: #fff;
+            font-weight: bold;
+        }
+        canvas {
+            border-radius: 10px;
+            border: 1px solid #274c77;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75), 0 0 25px rgba(72, 202, 228, 0.12);
+            background-color: #050c18;
+        }
+        .layer-legend {
+            width: 960px;
+            margin-top: 10px;
+            background: rgba(11, 22, 38, 0.85);
+            border: 1px solid #1b3252;
+            border-radius: 8px;
+            padding: 10px 16px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #a9d6e5;
+        }
+        .layer-item b {
+            color: #64dfdf;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="title-box">
+            <h1>숲의 정령: 다중 패럴랙스 &amp; 플랫폼 스냅 (Platform Snapping)</h1>
+            <p>착지 시 카메라 Y축이 발판 높이에 부드럽게 고정(Snap)되며, 공중 점프 시에는 불필요한 상하 흔들림을 억제합니다.</p>
+        </div>
+        <div class="btn-group">
+            <button id="downloadBtn">HTML 다운로드</button>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="toggles">
+            <label title="플레이어가 발판에 착지할 때 카메라 Y축 목표를 발판 높이 기준으로 스냅합니다.">
+                <input type="checkbox" id="chkPlatformSnap" checked> 플랫폼 스냅 (Platform Snap)
+            </label>
+            <label title="넓은 데드존 경계를 화면에 점선으로 표시합니다.">
+                <input type="checkbox" id="chkShowDeadzone" checked> 데드존 가이드 표시
+            </label>
+            <label title="카메라가 목표 지점을 부드럽게 추적합니다.">
+                <input type="checkbox" id="chkSmoothing" checked> 스무싱 (Smoothing)
+            </label>
+            <label title="월드 경계 바깥을 비추지 않도록 제한합니다.">
+                <input type="checkbox" id="chkBounds" checked> 월드 경계 제한
+            </label>
+        </div>
+        <div class="controls-hint">
+            이동: <span>←</span> <span>→</span> &nbsp;|&nbsp; 점프(2단 가능): <span>Space</span> / <span>↑</span>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <div class="layer-legend">
+        <div class="layer-item"><b>L1 하늘/달:</b> 0.02x</div>
+        <div class="layer-item"><b>L2 원경 산맥:</b> 0.12x</div>
+        <div class="layer-item"><b>L3 푸른 안개 숲:</b> 0.25x</div>
+        <div class="layer-item"><b>L4 고대 신목:</b> 0.45x</div>
+        <div class="layer-item"><b>L5 중경 언덕/빛:</b> 0.70x</div>
+        <div class="layer-item"><b>L6 월드/발판:</b> 1.00x</div>
+        <div class="layer-item"><b>L7 전경 잎사귀:</b> 1.28x</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const chkPlatformSnap = document.getElementById('chkPlatformSnap');
+        const chkShowDeadzone = document.getElementById('chkShowDeadzone');
+        const chkSmoothing = document.getElementById('chkSmoothing');
+        const chkBounds = document.getElementById('chkBounds');
+
+        // 1. 월드 설정
+        const world = {
+            width: 3600,
+            height: 1100,
+            gravity: 0.55
+        };
+
+        // 2. 패럴랙스 배경 레이어 정의 (총 6개 배경 레이어 + 월드 레이어 = 7계층)
+        const parallaxLayers = [
+            { name: 'Sky & Moon', ratioX: 0.02, ratioY: 0.02 },
+            { name: 'Distant Mountains', ratioX: 0.12, ratioY: 0.08 },
+            { name: 'Deep Mist Forest', ratioX: 0.25, ratioY: 0.16 },
+            { name: 'Ancient Spirit Trees', ratioX: 0.45, ratioY: 0.30 },
+            { name: 'Midground Hills & GodRays', ratioX: 0.70, ratioY: 0.55 },
+            { name: 'Foreground Leaves', ratioX: 1.28, ratioY: 1.15 }
+        ];
+
+        // 3. 플레이어 (빛의 정령 느낌)
+        const player = {
+            x: 260,
+            y: 780,
+            width: 28,
+            height: 36,
+            vx: 0,
+            vy: 0,
+            speed: 5.4,
+            jumpPower: -12.8,
+            jumpCount: 0,
+            maxJumps: 2,
+            grounded: false,
+            currentPlatform: null,
+            facing: 1,
+            trail: []
+        };
+
+        // 4. 카메라 설정 (넓은 데드존 + 플랫폼 스냅)
+        const camera = {
+            x: 0,
+            y: 420,
+            width: canvas.width,
+            height: canvas.height,
+            // 배경 감상을 위해 가로/세로 데드존을 넓게 설정
+            deadzone: {
+                width: 440,
+                height: 220
+            },
+            lerpX: 0.075,
+            lerpY: 0.085,
+            // 플랫폼 스냅 전용 상태 변수
+            snappedGroundY: 880,      // 가장 최근에 착지한 발판의 Y 좌표
+            snapVerticalOffset: 110,  // 발판이 화면 하단에서 얼마나 위에 위치할지 여백
+            isSnapping: false
+        };
+
+        // 5. 발판(플랫폼) 배치 - 다층 높이 구조로 플랫폼 스냅 체감 극대화
+        const platforms = [
+            // 기본 이끼 바닥
+            { x: 0, y: 880, width: 1150, height: 220, type: 'ground' },
+            { x: 1280, y: 920, width: 1050, height: 180, type: 'ground' },
+            { x: 2480, y: 860, width: 1120, height: 240, type: 'ground' },
+
+            // 1구간: 계단식 숲속 가지 발판
+            { x: 420, y: 760, width: 210, height: 18, type: 'branch' },
+            { x: 700, y: 650, width: 220, height: 18, type: 'branch' },
+            { x: 990, y: 540, width: 240, height: 18, type: 'branch' },
+
+            // 2구간: 높은 고대 나무 위 발판 (스냅 높이 변화 확인용)
+            { x: 1320, y: 450, width: 260, height: 18, type: 'branch' },
+            { x: 1660, y: 360, width: 250, height: 18, type: 'branch' },
+            { x: 1990, y: 480, width: 230, height: 18, type: 'branch' },
+
+            // 중단 쉼터 발판
+            { x: 1480, y: 740, width: 240, height: 18, type: 'branch' },
+            { x: 1820, y: 660, width: 220, height: 18, type: 'branch' },
+
+            // 3구간: 정령의 제단 방향 고지대
+            { x: 2320, y: 710, width: 220, height: 18, type: 'branch' },
+            { x: 2620, y: 590, width: 240, height: 18, type: 'branch' },
+            { x: 2940, y: 470, width: 260, height: 18, type: 'branch' },
+            { x: 3260, y: 370, width: 260, height: 20, type: 'altar' }
+        ];
+
+        // 부유하는 반딧불이/정령 입자 생성
+        const fireflies = Array.from({ length: 65 }, () => ({
+            x: Math.random() * world.width,
+            y: Math.random() * (world.height - 150),
+            r: 1.5 + Math.random() * 2.5,
+            phase: Math.random() * Math.PI * 2,
+            speedX: (Math.random() - 0.5) * 0.4,
+            speedY: (Math.random() - 0.5) * 0.3
+        }));
+
+        // 키 입력 처리
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (!keys[e.code]) {
+                if ((e.code === 'Space' || e.code === 'ArrowUp') && player.jumpCount < player.maxJumps) {
+                    player.vy = player.jumpPower;
+                    player.grounded = false;
+                    player.currentPlatform = null;
+                    player.jumpCount++;
+                }
+            }
+            keys[e.code] = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // 플레이어 업데이트
+        function updatePlayer() {
+            if (keys['ArrowLeft']) {
+                player.vx = -player.speed;
+                player.facing = -1;
+            } else if (keys['ArrowRight']) {
+                player.vx = player.speed;
+                player.facing = 1;
+            } else {
+                player.vx *= 0.78;
+                if (Math.abs(player.vx) < 0.1) player.vx = 0;
+            }
+
+            player.vy += world.gravity;
+
+            // X 이동
+            player.x += player.vx;
+            if (player.x < 20) player.x = 20;
+            if (player.x + player.width > world.width - 20) player.x = world.width - 20 - player.width;
+
+            // Y 이동 및 발판 충돌
+            const prevBottom = player.y + player.height;
+            player.y += player.vy;
+            player.grounded = false;
+            player.currentPlatform = null;
+
+            for (const plat of platforms) {
+                const withinX = player.x + player.width > plat.x && player.x < plat.x + plat.width;
+                if (withinX && player.vy >= 0 && prevBottom <= plat.y + 6 && player.y + player.height >= plat.y) {
+                    player.y = plat.y - player.height;
+                    player.vy = 0;
+                    player.grounded = true;
+                    player.jumpCount = 0;
+                    player.currentPlatform = plat;
+
+                    // [플랫폼 스냅 핵심] 발판에 착지했을 때 스냅 기준 Y좌표 갱신
+                    camera.snappedGroundY = plat.y;
+                    break;
+                }
+            }
+
+            // 낙사 시 리스폰
+            if (player.y > world.height + 80) {
+                player.x = 260;
+                player.y = 750;
+                player.vx = 0;
+                player.vy = 0;
+                camera.snappedGroundY = 880;
+            }
+
+            // 정령 잔상(Trail) 업데이트
+            player.trail.push({ x: player.x + player.width / 2, y: player.y + player.height / 2, alpha: 0.75 });
+            if (player.trail.length > 14) player.trail.shift();
+            for (const t of player.trail) t.alpha *= 0.88;
+        }
+
+        // 카메라 업데이트 (넓은 데드존 + 플랫폼 스냅)
+        function updateCamera() {
+            const playerCenterX = player.x + player.width / 2;
+            const playerCenterY = player.y + player.height / 2;
+
+            // 1. X축: 넓은 데드존 방식 (배경 감상을 위해 중앙 440px 내에서는 카메라 고정)
+            let targetX = camera.x;
+            const camCenterX = camera.x + camera.width / 2;
+            const halfDeadW = camera.deadzone.width / 2;
+
+            if (playerCenterX < camCenterX - halfDeadW) {
+                targetX = playerCenterX - (camera.width / 2 - halfDeadW);
+            } else if (playerCenterX > camCenterX + halfDeadW) {
+                targetX = playerCenterX - (camera.width / 2 + halfDeadW);
+            }
+
+            // 2. Y축: 플랫폼 스냅(Platform Snap) vs 일반 데드존
+            let targetY = camera.y;
+            const camCenterY = camera.y + camera.height / 2;
+            const halfDeadH = camera.deadzone.height / 2;
+
+            if (chkPlatformSnap.checked) {
+                // 발판에 착지한 상태라면 카메라 Y 목표를 발판 높이(snappedGroundY)에 스냅!
+                if (player.grounded && player.currentPlatform) {
+                    camera.isSnapping = true;
+                    targetY = camera.snappedGroundY - (camera.height - camera.snapVerticalOffset);
+                } else {
+                    camera.isSnapping = false;
+                    // 공중(점프/낙하) 중에는 일반 점프로 화면이 들썩이지 않도록 넓은 데드존을 벗어날 때만 추적
+                    if (playerCenterY < camCenterY - halfDeadH) {
+                        targetY = playerCenterY - (camera.height / 2 - halfDeadH);
+                    } else if (playerCenterY > camCenterY + halfDeadH) {
+                        targetY = playerCenterY - (camera.height / 2 + halfDeadH);
+                    }
+                }
+            } else {
+                camera.isSnapping = false;
+                // 플랫폼 스냅 해제 시 일반 데드존 추적
+                if (playerCenterY < camCenterY - halfDeadH) {
+                    targetY = playerCenterY - (camera.height / 2 - halfDeadH);
+                } else if (playerCenterY > camCenterY + halfDeadH) {
+                    targetY = playerCenterY - (camera.height / 2 + halfDeadH);
+                }
+            }
+
+            // 3. 스무싱 적용 여부
+            if (chkSmoothing.checked) {
+                camera.x += (targetX - camera.x) * camera.lerpX;
+                camera.y += (targetY - camera.y) * camera.lerpY;
+            } else {
+                camera.x = targetX;
+                camera.y = targetY;
+            }
+
+            // 4. 월드 경계 클램핑
+            if (chkBounds.checked) {
+                camera.x = Math.max(0, Math.min(camera.x, world.width - camera.width));
+                camera.y = Math.max(0, Math.min(camera.y, world.height - camera.height));
+            }
+        }
+
+        // ==========================================
+        // 오리와 눈먼 숲 스타일 패럴랙스 배경 렌더링
+        // ==========================================
+        function drawParallaxBackground() {
+            // [Layer 1] 깊은 밤푸른 그라데이션 하늘 & 거대한 정령의 달 (0.02x)
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            skyGrad.addColorStop(0, '#040b16');
+            skyGrad.addColorStop(0.55, '#0b2545');
+            skyGrad.addColorStop(1, '#134074');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const moonX = 740 - camera.x * parallaxLayers[0].ratioX;
+            const moonY = 120 - camera.y * parallaxLayers[0].ratioY;
+            const moonGlow = ctx.createRadialGradient(moonX, moonY, 15, moonX, moonY, 160);
+            moonGlow.addColorStop(0, 'rgba(202, 240, 248, 0.95)');
+            moonGlow.addColorStop(0.25, 'rgba(144, 224, 239, 0.35)');
+            moonGlow.addColorStop(1, 'rgba(144, 224, 239, 0)');
+            ctx.fillStyle = moonGlow;
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, 160, 0, Math.PI * 2);
+            ctx.fill();
+
+            // [Layer 2] 원경 실루엣 산맥 (0.12x)
+            ctx.fillStyle = '#091d36';
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height);
+            for (let x = -200; x <= canvas.width + 300; x += 180) {
+                const worldX = x + camera.x * parallaxLayers[1].ratioX;
+                const peakY = 230 + Math.sin(worldX * 0.004) * 65 + Math.cos(worldX * 0.009) * 35 - camera.y * parallaxLayers[1].ratioY;
+                ctx.lineTo(x, peakY);
+            }
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.closePath();
+            ctx.fill();
+
+            // [Layer 3] 푸른 안개 속 침엽수림 실루엣 (0.25x)
+            ctx.fillStyle = '#0d2b4d';
+            const treeStep3 = 95;
+            const startIdx3 = Math.floor((camera.x * parallaxLayers[2].ratioX) / treeStep3) - 2;
+            const endIdx3 = startIdx3 + Math.ceil(canvas.width / treeStep3) + 5;
+            for (let i = startIdx3; i <= endIdx3; i++) {
+                const screenX = i * treeStep3 - camera.x * parallaxLayers[2].ratioX;
+                const h = 240 + Math.abs(Math.sin(i * 1.7)) * 120;
+                const baseY = canvas.height + 60 - camera.y * parallaxLayers[2].ratioY;
+                ctx.beginPath();
+                ctx.moveTo(screenX - 45, baseY);
+                ctx.lineTo(screenX, baseY - h);
+                ctx.lineTo(screenX + 45, baseY);
+                ctx.fill();
+            }
+
+            // [Layer 4] 거대한 고대 신목(Spirit Trees) 기둥과 덩굴 (0.45x)
+            const trunkStep = 340;
+            const startTrunk = Math.floor((camera.x * parallaxLayers[3].ratioX) / trunkStep) - 1;
+            const endTrunk = startTrunk + Math.ceil(canvas.width / trunkStep) + 3;
+            for (let i = startTrunk; i <= endTrunk; i++) {
+                const sx = i * trunkStep - camera.x * parallaxLayers[3].ratioX;
+                const sy = -camera.y * parallaxLayers[3].ratioY;
+                const trunkW = 55 + (Math.abs(i) % 3) * 20;
+
+                ctx.fillStyle = '#0a2239';
+                ctx.fillRect(sx, sy, trunkW, world.height);
+
+                // 나무 껍질에 흐르는 신비로운 청록빛 맥락
+                ctx.strokeStyle = 'rgba(72, 202, 228, 0.22)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(sx + trunkW * 0.4, sy);
+                ctx.quadraticCurveTo(sx + trunkW * 0.7, sy + 400, sx + trunkW * 0.3, sy + 900);
+                ctx.stroke();
+            }
+
+            // [Layer 5] 중경 숲 언덕 & 대각선 빛기둥(God Rays) (0.70x)
+            ctx.save();
+            const rayStep = 480;
+            const startRay = Math.floor((camera.x * parallaxLayers[4].ratioX) / rayStep) - 1;
+            const endRay = startRay + Math.ceil(canvas.width / rayStep) + 3;
+            for (let i = startRay; i <= endRay; i++) {
+                const rx = i * rayStep - camera.x * parallaxLayers[4].ratioX;
+                const rayGrad = ctx.createLinearGradient(rx, 0, rx + 140, canvas.height);
+                rayGrad.addColorStop(0, 'rgba(144, 224, 239, 0.11)');
+                rayGrad.addColorStop(1, 'rgba(144, 224, 239, 0)');
+                ctx.fillStyle = rayGrad;
+                ctx.beginPath();
+                ctx.moveTo(rx, 0);
+                ctx.lineTo(rx + 90, 0);
+                ctx.lineTo(rx + 260, canvas.height);
+                ctx.lineTo(rx + 120, canvas.height);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // 전경 레이어 [Layer 7] (1.28x - 카메라보다 빠르게 지나가는 어두운 잎사귀 실루엣)
+        function drawForegroundParallax() {
+            ctx.fillStyle = '#030811';
+            const fgStep = 420;
+            const startFg = Math.floor((camera.x * parallaxLayers[5].ratioX) / fgStep) - 1;
+            const endFg = startFg + Math.ceil(canvas.width / fgStep) + 3;
+
+            for (let i = startFg; i <= endFg; i++) {
+                const fx = i * fgStep - camera.x * parallaxLayers[5].ratioX;
+                const fy = canvas.height - (camera.y - 400) * (parallaxLayers[5].ratioY - 1);
+
+                // 하단 전경 수풀 실루엣
+                ctx.beginPath();
+                ctx.arc(fx, fy + 25, 75, Math.PI, 0);
+                ctx.arc(fx + 65, fy + 35, 55, Math.PI, 0);
+                ctx.fill();
+            }
+        }
+
+        // 메인 렌더링
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. 패럴랙스 배경 (Layer 1 ~ 5)
+            drawParallaxBackground();
+
+            // 2. 월드 공간 (Layer 6: 1.00x)
+            ctx.save();
+            ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
+
+            // 발판 그리기
+            for (const plat of platforms) {
+                const isSnappedPlat = chkPlatformSnap.checked && player.grounded && player.currentPlatform === plat;
+
+                if (plat.type === 'ground') {
+                    ctx.fillStyle = '#09182c';
+                    ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+                    // 발광 이끼 표면
+                    ctx.fillStyle = isSnappedPlat ? '#64dfdf' : '#2ec4b6';
+                    ctx.fillRect(plat.x, plat.y, plat.width, 6);
+                } else {
+                    // 공중 나뭇가지/제단 발판
+                    ctx.fillStyle = '#142c4c';
+                    ctx.beginPath();
+                    ctx.roundRect(plat.x, plat.y, plat.width, plat.height, 8);
+                    ctx.fill();
+
+                    // 스냅된 발판은 청록빛 하이라이트 강조
+                    ctx.strokeStyle = isSnappedPlat ? '#80ffdb' : '#48cae4';
+                    ctx.lineWidth = isSnappedPlat ? 3 : 1.5;
+                    ctx.stroke();
+
+                    // 발판 위 발광 이끼 장식
+                    ctx.fillStyle = isSnappedPlat ? '#80ffdb' : '#56cfe1';
+                    ctx.fillRect(plat.x + 8, plat.y, plat.width - 16, 4);
+                }
+            }
+
+            // 스냅 기준선(Snapped Ground Y) 시각 가이드 (플랫폼 스냅 활성화 시)
+            if (chkPlatformSnap.checked) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(128, 255, 219, 0.32)';
+                ctx.setLineDash([8, 6]);
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(camera.x, camera.snappedGroundY);
+                ctx.lineTo(camera.x + camera.width, camera.snappedGroundY);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 반딧불이 입자
+            const time = performance.now() * 0.002;
+            for (const f of fireflies) {
+                f.x += f.speedX;
+                f.y += f.speedY + Math.sin(time + f.phase) * 0.15;
+                if (f.x < 0) f.x = world.width;
+                if (f.x > world.width) f.x = 0;
+
+                const alpha = 0.4 + 0.5 * Math.sin(time * 1.5 + f.phase);
+                ctx.fillStyle = `rgba(128, 255, 219, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 플레이어 정령 잔상
+            for (let i = 0; i < player.trail.length; i++) {
+                const t = player.trail[i];
+                const radius = (i / player.trail.length) * 11;
+                ctx.fillStyle = `rgba(144, 224, 239, ${t.alpha * 0.45})`;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 플레이어 본체 (빛나는 정령)
+            const px = player.x + player.width / 2;
+            const py = player.y + player.height / 2;
+            const aura = ctx.createRadialGradient(px, py, 4, px, py, 34);
+            aura.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            aura.addColorStop(0.4, 'rgba(128, 255, 219, 0.7)');
+            aura.addColorStop(1, 'rgba(72, 202, 228, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(px, py, 34, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 정령 실루엣 몸체
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(player.x + 4, player.y + 4, player.width - 8, player.height - 4, 10);
+            ctx.fill();
+
+            // 정령 귀(뿔) 표현
+            ctx.beginPath();
+            ctx.moveTo(px - 4, player.y + 8);
+            ctx.lineTo(px - 10 * player.facing, player.y - 6);
+            ctx.lineTo(px + 2, player.y + 8);
+            ctx.fill();
+
+            ctx.restore();
+
+            // 3. 전경 패럴랙스 (Layer 7: 1.28x)
+            drawForegroundParallax();
+
+            // 4. 화면 고정 HUD & 데드존 가이드
+            if (chkShowDeadzone.checked) {
+                const dzX = (canvas.width - camera.deadzone.width) / 2;
+                const dzY = (canvas.height - camera.deadzone.height) / 2;
+                ctx.strokeStyle = 'rgba(144, 224, 239, 0.35)';
+                ctx.setLineDash([6, 5]);
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(dzX, dzY, camera.deadzone.width, camera.deadzone.height);
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = 'rgba(144, 224, 239, 0.75)';
+                ctx.font = '11px Malgun Gothic';
+                ctx.fillText('넓은 데드존 (영역 내 이동 시 배경 고정 감상)', dzX + 8, dzY - 6);
+            }
+
+            // 좌측 상단 카메라 상태 인디케이터
+            ctx.fillStyle = 'rgba(6, 15, 29, 0.75)';
+            ctx.beginPath();
+            ctx.roundRect(14, 14, 295, 66, 8);
+            ctx.fill();
+            ctx.strokeStyle = '#1d3557';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.fillStyle = '#80ffdb';
+            ctx.font = 'bold 12px Malgun Gothic';
+            const snapStatus = chkPlatformSnap.checked
+                ? (player.grounded ? 'ON (발판 높이에 Y축 스냅 중)' : 'ON (공중 점프 - 기존 높이 유지)')
+                : 'OFF (일반 데드존 추적)';
+            ctx.fillText(`플랫폼 스냅: ${snapStatus}`, 24, 34);
+
+            ctx.fillStyle = '#a9d6e5';
+            ctx.font = '12px monospace';
+            ctx.fillText(`Snapped Ground Y : ${Math.round(camera.snappedGroundY)}px`, 24, 52);
+            ctx.fillText(`Camera Offset    : (${Math.round(camera.x)}, ${Math.round(camera.y)})`, 24, 69);
+        }
+
+        function loop() {
+            updatePlayer();
+            updateCamera();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // HTML 파일 다운로드 기능
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'ori_platform_snap_game.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+
+        loop();
+    </script>
+</body>
+</html>

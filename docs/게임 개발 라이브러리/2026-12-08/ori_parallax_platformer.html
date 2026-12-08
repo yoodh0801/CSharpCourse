@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>신비로운 숲 플랫포머 - 패럴랙스 & 와이드 데드존 카메라</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: #050a14;
+            color: #e2f1f8;
+            font-family: 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+        .header {
+            width: 960px;
+            max-width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .title-box h1 {
+            font-size: 20px;
+            color: #7ee8fa;
+            text-shadow: 0 0 12px rgba(126, 232, 250, 0.5);
+            letter-spacing: -0.5px;
+        }
+        .title-box p {
+            font-size: 13px;
+            color: #8ca8be;
+            margin-top: 2px;
+        }
+        .controls-bar {
+            width: 960px;
+            max-width: 100%;
+            background: rgba(13, 27, 42, 0.85);
+            border: 1px solid #1b3b5a;
+            border-radius: 10px;
+            padding: 10px 18px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+        .toggles {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+        label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            user-select: none;
+            color: #cde4f5;
+        }
+        input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: #48cae4;
+            cursor: pointer;
+        }
+        .key-guide {
+            font-size: 13px;
+            color: #90e0ef;
+        }
+        .key-guide span {
+            background: #1b3b5a;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid #2c5e8a;
+            font-weight: bold;
+            color: #fff;
+        }
+        .canvas-wrapper {
+            position: relative;
+            width: 960px;
+            max-width: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #1d4e68;
+            box-shadow: 0 12px 40px rgba(0, 20, 40, 0.85);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            background: #06111e;
+        }
+        .legend {
+            width: 960px;
+            max-width: 100%;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #779ab5;
+            background: rgba(10, 22, 36, 0.7);
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid #15314b;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="title-box">
+            <h1>빛의 숲 (Ori 스타일 패럴랙스 & 와이드 데드존 데모)</h1>
+            <p>넓은 데드존 안에서 자유롭게 움직이며 6단계 다중 패럴랙스 숲 배경을 감상하세요.</p>
+        </div>
+    </div>
+
+    <div class="controls-bar">
+        <div class="toggles">
+            <label title="넓은 데드존 박스를 화면에 점선으로 표시합니다.">
+                <input type="checkbox" id="showDeadzoneBox" checked> 데드존 가이드 표시
+            </label>
+            <label title="카메라가 목표 위치로 부드럽게 감속하며 따라옵니다.">
+                <input type="checkbox" id="optSmoothing" checked> 카메라 스무싱 (Smoothing)
+            </label>
+            <label title="카메라가 월드 경계 바깥을 비추지 않도록 제한합니다.">
+                <input type="checkbox" id="optBounds" checked> 월드 경계 제한 (Bounds)
+            </label>
+        </div>
+        <div class="key-guide">
+            이동: <span>←</span> <span>→</span> &nbsp;|&nbsp; 점프(2단 가능): <span>Space</span> / <span>↑</span>
+        </div>
+    </div>
+
+    <div class="canvas-wrapper">
+        <canvas id="gameCanvas" width="960" height="540"></canvas>
+    </div>
+
+    <div class="legend">
+        <span><b>배경 레이어 구성 (총 6개 레이어):</b> L0 하늘/달(0.02x) → L1 원경 산맥(0.10x) → L2 안개 숲(0.25x) → L3 거대 신목 실루엣(0.45x) → L4 중경 언덕/빛기둥(0.70x) → L5 월드 지형(1.00x) → L6 근경 잎사귀(1.25x)</span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI 체크박스
+        const showDeadzoneBox = document.getElementById('showDeadzoneBox');
+        const optSmoothing = document.getElementById('optSmoothing');
+        const optBounds = document.getElementById('optBounds');
+
+        // 1. 월드 공간 설정 (넓은 탐험형 맵)
+        const world = {
+            width: 3600,
+            height: 900,
+            gravity: 0.55
+        };
+
+        // 2. 플레이어 설정 (빛의 정령 느낌의 하얀 캐릭터)
+        const player = {
+            x: 280,
+            y: 620,
+            width: 28,
+            height: 38,
+            vx: 0,
+            vy: 0,
+            speed: 5.5,
+            jumpPower: -12.5,
+            grounded: false,
+            jumpCount: 0,
+            maxJumps: 2,
+            facing: 1,
+            trail: [] // 잔상 효과용 배열
+        };
+
+        // 3. 카메라 설정 (배경 감상을 위한 넓은 데드존 적용)
+        const camera = {
+            x: 0,
+            y: 250,
+            width: canvas.width,
+            height: canvas.height,
+            lerpFactor: 0.065, // 부드러운 시네마틱 스무싱
+            deadzone: {
+                // 화면(960x540)의 약 48% 가로, 44% 세로 면적을 차지하는 넓은 데드존
+                width: 460,
+                height: 240
+            }
+        };
+
+        // 4. 배경 레이어 정의 (레이어 수: 6개 + 전경 1개 = 총 7단계 깊이감)
+        // speedRatio: 카메라 이동 대비 배경 이동 비율 (0에 가까울수록 멀리 있음, 1.0은 월드 지형과 동일, 1.0 초과는 카메라보다 앞선 전경)
+        const parallaxLayers = [
+            { name: 'L0_SkyAndMoon', ratioX: 0.02, ratioY: 0.02 },
+            { name: 'L1_DistantPeaks', ratioX: 0.12, ratioY: 0.08 },
+            { name: 'L2_MistyForest', ratioX: 0.25, ratioY: 0.15 },
+            { name: 'L3_AncientTrees', ratioX: 0.45, ratioY: 0.28 },
+            { name: 'L4_MidgroundHills', ratioX: 0.70, ratioY: 0.50 },
+            // L5는 실제 플레이어가 밟는 월드 지형 (ratioX: 1.0, ratioY: 1.0)
+            { name: 'L6_ForegroundFoliage', ratioX: 1.28, ratioY: 1.15 }
+        ];
+
+        // 절차적 배경 오브젝트 데이터 생성 (일관된 풍경 유지를 위해 시드 기반 배치)
+        const bgData = {
+            stars: [],
+            distantMountains: [],
+            mistTrees: [],
+            ancientTrees: [],
+            midHills: [],
+            fireflies: [],
+            foregroundLeaves: []
+        };
+
+        function initBackgroundData() {
+            // L0: 별빛 & 반딧불이 입자
+            for (let i = 0; i < 90; i++) {
+                bgData.stars.push({
+                    x: (i * 137) % 1200,
+                    y: (i * 73) % 450,
+                    r: (i % 3) * 0.7 + 0.6,
+                    phase: i * 0.5
+                });
+            }
+
+            // L1: 원경 산맥 (부드러운 능선)
+            for (let x = -200; x <= 2000; x += 180) {
+                bgData.distantMountains.push({
+                    x: x,
+                    width: 340 + (Math.abs(x) % 120),
+                    height: 220 + ((Math.abs(x * 3)) % 140)
+                });
+            }
+
+            // L2: 푸른 안개 속 침엽수 실루엣
+            for (let x = -100; x <= 2400; x += 65) {
+                bgData.mistTrees.push({
+                    x: x,
+                    width: 55 + (x % 35),
+                    height: 180 + ((x * 7) % 150)
+                });
+            }
+
+            // L3: 거대한 고대 신목 (빛나는 잎과 덩굴)
+            for (let x = 100; x <= 2800; x += 420) {
+                bgData.ancientTrees.push({
+                    x: x,
+                    trunkW: 55 + (x % 30),
+                    canopyR: 130 + (x % 50),
+                    hasLantern: (x / 420) % 2 === 0
+                });
+            }
+
+            // L4: 중경 언덕 및 빛 내림(God Rays)
+            for (let x = -100; x <= 3200; x += 280) {
+                bgData.midHills.push({
+                    x: x,
+                    width: 420,
+                    height: 140 + ((x * 5) % 90),
+                    hasRay: (x / 280) % 2 === 1
+                });
+            }
+
+            // 월드 공간에 떠다니는 빛의 정령 입자 (반딧불이)
+            for (let i = 0; i < 65; i++) {
+                bgData.fireflies.push({
+                    x: (i * 193) % world.width,
+                    y: 250 + ((i * 97) % 580),
+                    r: (i % 3) + 1.5,
+                    speedX: ((i % 5) - 2) * 0.15,
+                    speedY: ((i % 3) - 1) * 0.15,
+                    phase: i * 0.8
+                });
+            }
+
+            // L6: 카메라 바로 앞을 스치는 근경 실루엣 잎사귀
+            for (let x = 0; x <= 4800; x += 360) {
+                bgData.foregroundLeaves.push({
+                    x: x,
+                    scale: 0.8 + (x % 3) * 0.25,
+                    isTop: (x / 360) % 2 === 0
+                });
+            }
+        }
+
+        // 5. 월드 지형 및 발판 (이끼 낀 숲속 지형 & 빛나는 수정 발판)
+        const platforms = [
+            // 메인 바닥 지형
+            { x: 0, y: 760, width: 1150, height: 140, type: 'ground' },
+            { x: 1280, y: 780, width: 950, height: 120, type: 'ground' },
+            { x: 2380, y: 740, width: 1220, height: 160, type: 'ground' },
+
+            // 공중 발판 및 숲속 유적 계단
+            { x: 420, y: 640, width: 180, height: 22, type: 'moss' },
+            { x: 700, y: 530, width: 200, height: 22, type: 'moss' },
+            { x: 980, y: 440, width: 190, height: 22, type: 'crystal' },
+            { x: 1320, y: 580, width: 210, height: 22, type: 'moss' },
+            { x: 1620, y: 470, width: 180, height: 22, type: 'crystal' },
+            { x: 1900, y: 370, width: 240, height: 22, type: 'moss' },
+            { x: 2240, y: 520, width: 170, height: 22, type: 'moss' },
+            { x: 2550, y: 600, width: 220, height: 22, type: 'moss' },
+            { x: 2860, y: 480, width: 210, height: 22, type: 'crystal' },
+            { x: 3160, y: 360, width: 260, height: 24, type: 'crystal' }
+        ];
+
+        // 빛나는 정령 나무(목표 지점 장식)
+        const spiritTreeGoal = { x: 3290, y: 360 };
+
+        // 키 입력 처리
+        const keys = {};
+        window.addEventListener('keydown', e => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if ((e.code === 'Space' || e.code === 'ArrowUp') && !keys[e.code]) {
+                tryJump();
+            }
+            keys[e.code] = true;
+        });
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        function tryJump() {
+            if (player.grounded || player.jumpCount < player.maxJumps) {
+                player.vy = player.jumpPower;
+                player.grounded = false;
+                player.jumpCount++;
+            }
+        }
+
+        // 플레이어 물리 업데이트
+        function updatePlayer() {
+            if (keys['ArrowLeft']) {
+                player.vx = -player.speed;
+                player.facing = -1;
+            } else if (keys['ArrowRight']) {
+                player.vx = player.speed;
+                player.facing = 1;
+            } else {
+                player.vx *= 0.8; // 부드러운 감속
+                if (Math.abs(player.vx) < 0.1) player.vx = 0;
+            }
+
+            player.vy += world.gravity;
+
+            // X축 이동 및 월드 경계 제한
+            player.x += player.vx;
+            if (player.x < 20) player.x = 20;
+            if (player.x + player.width > world.width - 20) {
+                player.x = world.width - 20 - player.width;
+            }
+
+            // Y축 이동 및 발판 충돌
+            player.y += player.vy;
+            player.grounded = false;
+
+            for (let plat of platforms) {
+                if (
+                    player.x < plat.x + plat.width &&
+                    player.x + player.width > plat.x &&
+                    player.y < plat.y + plat.height &&
+                    player.y + player.height > plat.y
+                ) {
+                    if (player.vy >= 0 && player.y + player.height - player.vy <= plat.y + 8) {
+                        player.y = plat.y - player.height;
+                        player.vy = 0;
+                        player.grounded = true;
+                        player.jumpCount = 0;
+                    }
+                }
+            }
+
+            // 낭떠러지 낙하 시 안전 위치 복귀
+            if (player.y > world.height + 100) {
+                player.x = 280;
+                player.y = 550;
+                player.vx = 0;
+                player.vy = 0;
+            }
+
+            // 빛의 잔상 기록
+            player.trail.push({
+                x: player.x + player.width / 2,
+                y: player.y + player.height / 2,
+                alpha: 0.65
+            });
+            if (player.trail.length > 14) player.trail.shift();
+            player.trail.forEach(t => t.alpha *= 0.88);
+        }
+
+        // 와이드 데드존 카메라 업데이트
+        function updateCamera() {
+            const playerCenterX = player.x + player.width / 2;
+            const playerCenterY = player.y + player.height / 2;
+
+            const camCenterX = camera.x + camera.width / 2;
+            const camCenterY = camera.y + camera.height / 2;
+
+            const halfDeadW = camera.deadzone.width / 2;
+            const halfDeadH = camera.deadzone.height / 2;
+
+            let targetX = camera.x;
+            let targetY = camera.y;
+
+            // 플레이어가 넓은 데드존 경계를 밀고 나갈 때만 카메라 목표 좌표 갱신
+            if (playerCenterX < camCenterX - halfDeadW) {
+                targetX = playerCenterX - (camera.width / 2 - halfDeadW);
+            } else if (playerCenterX > camCenterX + halfDeadW) {
+                targetX = playerCenterX - (camera.width / 2 + halfDeadW);
+            }
+
+            if (playerCenterY < camCenterY - halfDeadH) {
+                targetY = playerCenterY - (camera.height / 2 - halfDeadH);
+            } else if (playerCenterY > camCenterY + halfDeadH) {
+                targetY = playerCenterY - (camera.height / 2 + halfDeadH);
+            }
+
+            // 스무싱 적용 여부
+            if (optSmoothing.checked) {
+                camera.x += (targetX - camera.x) * camera.lerpFactor;
+                camera.y += (targetY - camera.y) * camera.lerpFactor;
+            } else {
+                camera.x = targetX;
+                camera.y = targetY;
+            }
+
+            // 월드 경계 클램핑 적용 여부
+            if (optBounds.checked) {
+                camera.x = Math.max(0, Math.min(camera.x, world.width - camera.width));
+                camera.y = Math.max(0, Math.min(camera.y, world.height - camera.height));
+            }
+        }
+
+        // ==========================================
+        // 다중 패럴랙스 배경 렌더링 함수들 (Ori 분위기)
+        // ==========================================
+
+        function drawLayer0_SkyAndMoon(time) {
+            const p = parallaxLayers[0];
+            const ox = -camera.x * p.ratioX;
+            const oy = -camera.y * p.ratioY;
+
+            // 깊은 밤숲 그라데이션 하늘
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            skyGrad.addColorStop(0, '#040b18');
+            skyGrad.addColorStop(0.5, '#0b2239');
+            skyGrad.addColorStop(1, '#133b5c');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 반짝이는 별빛
+            for (let s of bgData.stars) {
+                const twinkle = 0.4 + 0.6 * Math.sin(time * 0.002 + s.phase);
+                ctx.fillStyle = `rgba(190, 240, 255, ${twinkle})`;
+                ctx.beginPath();
+                ctx.arc(s.x + ox, s.y + oy, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 거대한 신비로운 보름달과 후광
+            const moonX = 740 + ox;
+            const moonY = 125 + oy;
+            const moonGlow = ctx.createRadialGradient(moonX, moonY, 15, moonX, moonY, 150);
+            moonGlow.addColorStop(0, 'rgba(180, 245, 255, 0.95)');
+            moonGlow.addColorStop(0.25, 'rgba(100, 210, 245, 0.35)');
+            moonGlow.addColorStop(1, 'rgba(15, 55, 90, 0)');
+            ctx.fillStyle = moonGlow;
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, 150, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#e6fbff';
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, 34, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawLayer1_DistantPeaks() {
+            const p = parallaxLayers[1];
+            const ox = -camera.x * p.ratioX;
+            const oy = -camera.y * p.ratioY;
+
+            ctx.fillStyle = '#0e2942';
+            for (let m of bgData.distantMountains) {
+                const mx = m.x + ox;
+                const baseY = 500 + oy;
+                ctx.beginPath();
+                ctx.moveTo(mx, baseY);
+                ctx.lineTo(mx + m.width * 0.5, baseY - m.height);
+                ctx.lineTo(mx + m.width, baseY);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function drawLayer2_MistyForest() {
+            const p = parallaxLayers[2];
+            const ox = -camera.x * p.ratioX;
+            const oy = -camera.y * p.ratioY;
+
+            // 원경 푸른 안개 띠
+            const mistGrad = ctx.createLinearGradient(0, 220 + oy, 0, 540);
+            mistGrad.addColorStop(0, 'rgba(24, 78, 108, 0)');
+            mistGrad.addColorStop(1, 'rgba(32, 105, 135, 0.35)');
+            ctx.fillStyle = mistGrad;
+            ctx.fillRect(0, 220 + oy, canvas.width, 350);
+
+            // 침엽수 실루엣
+            ctx.fillStyle = '#0b2236';
+            for (let t of bgData.mistTrees) {
+                const tx = t.x + ox;
+                const baseY = 550 + oy;
+                ctx.beginPath();
+                ctx.moveTo(tx, baseY);
+                ctx.lineTo(tx + t.width * 0.5, baseY - t.height);
+                ctx.lineTo(tx + t.width, baseY);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function drawLayer3_AncientTrees(time) {
+            const p = parallaxLayers[3];
+            const ox = -camera.x * p.ratioX;
+            const oy = -camera.y * p.ratioY;
+
+            for (let tree of bgData.ancientTrees) {
+                const tx = tree.x + ox;
+                const baseY = 640 + oy;
+
+                // 나무 줄기
+                ctx.fillStyle = '#081826';
+                ctx.fillRect(tx - tree.trunkW / 2, baseY - 380, tree.trunkW, 380);
+
+                // 풍성한 수관(나뭇잎 덩어리)
+                ctx.fillStyle = '#0a2033';
+                ctx.beginPath();
+                ctx.arc(tx, baseY - 380, tree.canopyR, 0, Math.PI * 2);
+                ctx.arc(tx - tree.canopyR * 0.65, baseY - 340, tree.canopyR * 0.7, 0, Math.PI * 2);
+                ctx.arc(tx + tree.canopyR * 0.65, baseY - 340, tree.canopyR * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 나무에 매달린 영혼의 등불 (청록색 발광)
+                if (tree.hasLantern) {
+                    const lx = tx + tree.canopyR * 0.5;
+                    const ly = baseY - 250 + Math.sin(time * 0.003 + tree.x) * 6;
+                    ctx.strokeStyle = '#1d4e68';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(lx, baseY - 320);
+                    ctx.lineTo(lx, ly);
+                    ctx.stroke();
+
+                    const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 26);
+                    glow.addColorStop(0, 'rgba(126, 255, 234, 0.95)');
+                    glow.addColorStop(1, 'rgba(0, 180, 216, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, 26, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function drawLayer4_MidgroundHills(time) {
+            const p = parallaxLayers[4];
+            const ox = -camera.x * p.ratioX;
+            const oy = -camera.y * p.ratioY;
+
+            for (let h of bgData.midHills) {
+                const hx = h.x + ox;
+                const baseY = 720 + oy;
+
+                // 숲속을 비추는 신비로운 빛기둥 (God Rays)
+                if (h.hasRay) {
+                    const rayAlpha = 0.05 + 0.02 * Math.sin(time * 0.0015 + h.x);
+                    const rayGrad = ctx.createLinearGradient(hx + 100, 0, hx + 240, baseY);
+                    rayGrad.addColorStop(0, `rgba(144, 224, 239, ${rayAlpha})`);
+                    rayGrad.addColorStop(1, 'rgba(144, 224, 239, 0)');
+                    ctx.fillStyle = rayGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(hx + 60, 0);
+                    ctx.lineTo(hx + 170, 0);
+                    ctx.lineTo(hx + 340, baseY);
+                    ctx.lineTo(hx + 150, baseY);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // 부드러운 언덕 실루엣
+                ctx.fillStyle = '#071524';
+                ctx.beginPath();
+                ctx.ellipse(hx + h.width / 2, baseY, h.width / 2, h.height, 0, Math.PI, 0);
+                ctx.fill();
+            }
+        }
+
+        function drawLayer5_WorldAndPlayer(time) {
+            ctx.save();
+            // 월드 공간은 카메라 이동 비율 1.0x 적용
+            ctx.translate(-Math.round(camera.x), -Math.round(camera.y));
+
+            // 1. 떠다니는 숲속 빛 입자(반딧불이)
+            for (let f of bgData.fireflies) {
+                f.x += f.speedX;
+                f.y += f.speedY + Math.sin(time * 0.002 + f.phase) * 0.2;
+                if (f.x < 0) f.x = world.width;
+                if (f.x > world.width) f.x = 0;
+
+                const alpha = 0.35 + 0.55 * Math.sin(time * 0.004 + f.phase);
+                const glow = ctx.createRadialGradient(f.x, f.y, 0.5, f.x, f.y, f.r * 5);
+                glow.addColorStop(0, `rgba(180, 255, 220, ${alpha})`);
+                glow.addColorStop(1, 'rgba(72, 202, 228, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r * 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 2. 도착 지점 영혼 나무 장식
+            const gx = spiritTreeGoal.x;
+            const gy = spiritTreeGoal.y;
+            const treeGlow = ctx.createRadialGradient(gx, gy - 70, 10, gx, gy - 70, 120);
+            treeGlow.addColorStop(0, 'rgba(126, 255, 245, 0.45)');
+            treeGlow.addColorStop(1, 'rgba(0, 180, 216, 0)');
+            ctx.fillStyle = treeGlow;
+            ctx.beginPath();
+            ctx.arc(gx, gy - 70, 120, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#90e0ef';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(gx, gy);
+            ctx.quadraticCurveTo(gx - 12, gy - 45, gx, gy - 85);
+            ctx.stroke();
+
+            // 3. 월드 지형 및 발판 렌더링
+            for (let plat of platforms) {
+                // 어두운 바위 본체
+                ctx.fillStyle = '#0b192c';
+                ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+
+                // 상단 발광 이끼 또는 수정 테두리 (Ori 특유의 발광 지형 느낌)
+                if (plat.type === 'crystal') {
+                    ctx.fillStyle = '#48cae4';
+                    ctx.fillRect(plat.x, plat.y, plat.width, 5);
+                    ctx.fillStyle = 'rgba(72, 202, 228, 0.25)';
+                    ctx.fillRect(plat.x, plat.y - 4, plat.width, 10);
+                } else {
+                    ctx.fillStyle = '#2ec4b6';
+                    ctx.fillRect(plat.x, plat.y, plat.width, 5);
+                    // 작은 발광 풀잎 디테일
+                    ctx.fillStyle = '#80ffdb';
+                    for (let gx = plat.x + 12; gx < plat.x + plat.width - 12; gx += 28) {
+                        ctx.fillRect(gx, plat.y - 3, 3, 4);
+                    }
+                }
+            }
+
+            // 4. 플레이어 빛의 잔상
+            for (let i = 0; i < player.trail.length; i++) {
+                const t = player.trail[i];
+                const radius = (i / player.trail.length) * 12;
+                ctx.fillStyle = `rgba(144, 224, 239, ${t.alpha * 0.5})`;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 5. 플레이어 (빛의 정령 캐릭터)
+            const px = player.x + player.width / 2;
+            const py = player.y + player.height / 2;
+
+            // 캐릭터 주변 후광
+            const playerHalo = ctx.createRadialGradient(px, py, 4, px, py, 42);
+            playerHalo.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+            playerHalo.addColorStop(0.4, 'rgba(126, 232, 250, 0.35)');
+            playerHalo.addColorStop(1, 'rgba(0, 180, 216, 0)');
+            ctx.fillStyle = playerHalo;
+            ctx.beginPath();
+            ctx.arc(px, py, 42, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 정령 몸체
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(player.x + 4, player.y + 8, player.width - 8, player.height - 8, 10);
+            ctx.fill();
+
+            // 정령 귀(뿔)
+            ctx.beginPath();
+            ctx.moveTo(px - 6, player.y + 10);
+            ctx.lineTo(px - 11 - player.vx * 0.8, player.y - 4);
+            ctx.lineTo(px - 1, player.y + 10);
+            ctx.moveTo(px + 6, player.y + 10);
+            ctx.lineTo(px + 11 - player.vx * 0.8, player.y - 4);
+            ctx.lineTo(px + 1, player.y + 10);
+            ctx.fill();
+
+            // 눈
+            ctx.fillStyle = '#03045e';
+            const eyeOffset = player.facing === 1 ? 5 : -5;
+            ctx.beginPath();
+            ctx.arc(px + eyeOffset, player.y + 18, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawLayer6_ForegroundFoliage() {
+            const p = parallaxLayers[5];
+            // 카메라는 빠르고 전경은 1.28배 빠르게 지나가며 입체감 극대화
+            const ox = -camera.x * p.ratioX;
+            const oy = -camera.y * p.ratioY;
+
+            ctx.fillStyle = '#02070f';
+            for (let leaf of bgData.foregroundLeaves) {
+                const lx = leaf.x + ox;
+                if (lx < -200 || lx > canvas.width + 200) continue;
+
+                ctx.beginPath();
+                if (leaf.isTop) {
+                    // 화면 상단에서 늘어지는 덩굴 실루엣
+                    ctx.moveTo(lx, 0);
+                    ctx.quadraticCurveTo(lx + 40 * leaf.scale, 90 * leaf.scale, lx + 15 * leaf.scale, 150 * leaf.scale);
+                    ctx.quadraticCurveTo(lx - 15 * leaf.scale, 80 * leaf.scale, lx - 30 * leaf.scale, 0);
+                } else {
+                    // 화면 하단 앞을 스치는 큰 풀잎 실루엣
+                    const by = canvas.height + 20 + (oy * 0.15);
+                    ctx.moveTo(lx, by);
+                    ctx.quadraticCurveTo(lx + 35 * leaf.scale, by - 110 * leaf.scale, lx + 80 * leaf.scale, by - 140 * leaf.scale);
+                    ctx.quadraticCurveTo(lx + 55 * leaf.scale, by - 60 * leaf.scale, lx + 45 * leaf.scale, by);
+                }
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function drawUI() {
+            // 와이드 데드존 시각화 박스
+            if (showDeadzoneBox.checked) {
+                const dzX = (canvas.width - camera.deadzone.width) / 2;
+                const dzY = (canvas.height - camera.deadzone.height) / 2;
+
+                ctx.strokeStyle = 'rgba(126, 232, 250, 0.38)';
+                ctx.setLineDash([8, 6]);
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(dzX, dzY, camera.deadzone.width, camera.deadzone.height);
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = 'rgba(126, 232, 250, 0.65)';
+                ctx.font = '11px sans-serif';
+                ctx.fillText('WIDE DEADZONE (영역 내부 이동 시 배경 고정 감상)', dzX + 8, dzY - 6);
+            }
+
+            // 우측 상단 미니 진행도 바
+            const barW = 160;
+            const barH = 6;
+            const bx = canvas.width - barW - 20;
+            const by = 22;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.fillRect(bx, by, barW, barH);
+
+            const progress = Math.max(0, Math.min(1, player.x / world.width));
+            ctx.fillStyle = '#48cae4';
+            ctx.fillRect(bx, by, barW * progress, barH);
+
+            ctx.fillStyle = '#90e0ef';
+            ctx.font = '11px monospace';
+            ctx.fillText(`숲 탐험 진행도: ${Math.round(progress * 100)}%`, bx, by - 6);
+        }
+
+        // 메인 루프
+        function gameLoop(timestamp) {
+            updatePlayer();
+            updateCamera();
+
+            // 원경 -> 중경 -> 월드 -> 전경 순서로 레이어 렌더링
+            drawLayer0_SkyAndMoon(timestamp);
+            drawLayer1_DistantPeaks();
+            drawLayer2_MistyForest();
+            drawLayer3_AncientTrees(timestamp);
+            drawLayer4_MidgroundHills(timestamp);
+            drawLayer5_WorldAndPlayer(timestamp);
+            drawLayer6_ForegroundFoliage();
+            drawUI();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        initBackgroundData();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>

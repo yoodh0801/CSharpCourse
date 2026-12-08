@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>메트로배니아 룸 카메라 & 게임 주스 에디션</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 16px;
+            background-color: #0d0e15;
+            color: #cdd6f4;
+            font-family: 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .header {
+            width: 960px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .title-box h1 {
+            margin: 0;
+            font-size: 19px;
+            color: #89b4fa;
+            letter-spacing: -0.3px;
+        }
+        .title-box p {
+            margin: 3px 0 0 0;
+            font-size: 12px;
+            color: #a6adc8;
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+        .btn {
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-download { background-color: #a6e3a1; color: #11111b; }
+        .btn-juice { background-color: #f38ba8; color: #11111b; }
+        .btn-juice.off { background-color: #45475a; color: #cdd6f4; }
+        .btn-reset { background-color: #313244; color: #cdd6f4; border: 1px solid #45475a; }
+
+        .controls {
+            width: 960px;
+            background-color: #181825;
+            border: 1px solid #313244;
+            border-radius: 8px;
+            padding: 10px 16px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+        .room-nav {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .nav-btn {
+            background-color: #313244;
+            color: #cdd6f4;
+            border: 1px solid #45475a;
+            padding: 4px 9px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .nav-btn:hover { background-color: #45475a; }
+        .key-guide span {
+            background: #313244;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #f9e2af;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        canvas {
+            background-color: #090a0f;
+            border: 2px solid #313244;
+            border-radius: 8px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+            display: block;
+        }
+        .juice-bar {
+            width: 960px;
+            margin-top: 8px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #7f849c;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="title-box">
+            <h1>메트로배니아 룸 카메라 & 게임 주스(Game Juice) 데모</h1>
+            <p>통합 월드 룸 전환 연출 + 스펠렁키 Look Up/Down + 히트스톱·스쿼시&스트레치·잔상·파티클·WebAudio 효과음</p>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-juice" id="juiceToggleBtn">게임 주스: ON</button>
+            <button class="btn btn-reset" id="resetBtn">처음 위치로</button>
+            <button class="btn btn-download" id="downloadBtn">HTML 다운로드</button>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="room-nav">
+            <button class="nav-btn" onclick="teleportTo(200, 380)">1. 이동 통로</button>
+            <button class="nav-btn" onclick="teleportTo(1060, 380)">2. 전투 방</button>
+            <button class="nav-btn" onclick="teleportTo(2260, 380)">3. 수직 방 (Look ↑/↓)</button>
+            <button class="nav-btn" onclick="teleportTo(2300, 920)">4. 보물 방</button>
+            <button class="nav-btn" onclick="teleportTo(1150, 920)">5. 함정 방</button>
+            <button class="nav-btn" onclick="teleportTo(250, 920)">6. 보스 방</button>
+        </div>
+        <div class="key-guide">
+            이동 <span>← →</span> &nbsp; 점프 <span>Space / Z</span> &nbsp; 공격 <span>X</span> &nbsp; 대시 <span>Shift / C</span> &nbsp; 시야 <span>↑ ↓ (유지)</span>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <div class="juice-bar">
+        <span>※ 첫 키 입력 시 Web Audio API 신디사이저 효과음이 활성화됩니다.</span>
+        <span>적용된 주스: Hit-stop(역경직) · Squash & Stretch · Ghost Trail(잔상) · Directional Shake · Particle Burst · Floating Damage</span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // ==========================================
+        // 0. 게임 주스 (Game Juice) 시스템 & 오디오
+        // ==========================================
+        let juiceEnabled = true;
+        const juiceToggleBtn = document.getElementById('juiceToggleBtn');
+        juiceToggleBtn.addEventListener('click', () => {
+            juiceEnabled = !juiceEnabled;
+            juiceToggleBtn.textContent = juiceEnabled ? '게임 주스: ON' : '게임 주스: OFF';
+            juiceToggleBtn.classList.toggle('off', !juiceEnabled);
+        });
+
+        // Web Audio API 기반 절차적 효과음 (외부 파일 불필요)
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playSound(type) {
+            if (!juiceEnabled || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'jump') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'land') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(130, now);
+                osc.frequency.exponentialRampToValueAtTime(45, now + 0.09);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'slash') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(480, now);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.11);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            } else if (type === 'hit') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                osc.start(now);
+                osc.stop(now + 0.17);
+            } else if (type === 'dash') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(620, now);
+                osc.frequency.exponentialRampToValueAtTime(180, now + 0.14);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'hurt') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(210, now);
+                osc.frequency.linearRampToValueAtTime(75, now + 0.25);
+                gain.gain.setValueAtTime(0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                osc.start(now);
+                osc.stop(now + 0.26);
+            } else if (type === 'treasure') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.08);
+                osc.frequency.setValueAtTime(783.99, now + 0.16);
+                osc.frequency.setValueAtTime(1046.5, now + 0.24);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                osc.start(now);
+                osc.stop(now + 0.45);
+            }
+        }
+
+        // 히트스톱(역경직) & 줌 펀치 & 방향성 화면 진동
+        const juice = {
+            hitstopTimer: 0,
+            shakeTime: 0,
+            shakeIntensity: 0,
+            shakeDirX: 0,
+            shakeDirY: 0,
+            zoomPunch: 0,
+            screenFlashAlpha: 0,
+            screenFlashColor: '#ffffff',
+            particles: [],
+            ghosts: [],
+            floatingTexts: []
+        };
+
+        function triggerHitstop(frames) {
+            if (!juiceEnabled) return;
+            juice.hitstopTimer = Math.max(juice.hitstopTimer, frames);
+        }
+
+        function triggerShake(intensity, frames, dirX = 0, dirY = 0) {
+            if (!juiceEnabled) return;
+            juice.shakeIntensity = Math.max(juice.shakeIntensity, intensity);
+            juice.shakeTime = Math.max(juice.shakeTime, frames);
+            juice.shakeDirX = dirX;
+            juice.shakeDirY = dirY;
+        }
+
+        function triggerZoomPunch(amount) {
+            if (!juiceEnabled) return;
+            juice.zoomPunch = amount;
+        }
+
+        function triggerFlash(color, alpha) {
+            if (!juiceEnabled) return;
+            juice.screenFlashColor = color;
+            juice.screenFlashAlpha = alpha;
+        }
+
+        function spawnParticles(x, y, count, color, speedMin, speedMax, gravity = 0.25, sizeBase = 4) {
+            if (!juiceEnabled) return;
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = speedMin + Math.random() * (speedMax - speedMin);
+                juice.particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 1.5,
+                    size: sizeBase * (0.6 + Math.random() * 0.8),
+                    color,
+                    alpha: 1,
+                    decay: 0.025 + Math.random() * 0.025,
+                    gravity
+                });
+            }
+        }
+
+        function spawnFloatingText(x, y, text, color) {
+            if (!juiceEnabled) return;
+            juice.floatingTexts.push({
+                x, y,
+                vy: -1.8,
+                text,
+                color,
+                alpha: 1
+            });
+        }
+
+        // ==========================================
+        // 1. 통합 월드 & 논리적 룸(Room) 영역 정의
+        // ==========================================
+        const world = {
+            width: 3120,
+            height: 1120,
+            gravity: 0.58
+        };
+
+        const rooms = [
+            {
+                id: 'corridor',
+                name: '1. 고요한 석조 통로 (Corridor)',
+                type: 'corridor',
+                x: 0, y: 0, width: 960, height: 540,
+                zoom: 1.0,
+                letterbox: 0,
+                tint: 'rgba(137, 180, 250, 0.04)',
+                borderColor: '#89b4fa',
+                desc: '표준 1.0x 뷰포트 · 방 경계에 카메라가 안정적으로 고정됩니다.'
+            },
+            {
+                id: 'combat',
+                name: '2. 붉은 결투장 (Combat Room)',
+                type: 'combat',
+                x: 960, y: 0, width: 1200, height: 540,
+                zoom: 0.94,
+                letterbox: 16,
+                tint: 'rgba(243, 139, 168, 0.08)',
+                borderColor: '#f38ba8',
+                desc: '전투 시야 확보를 위한 0.94x 줌아웃 + 슬래시 히트스톱 & 역경직'
+            },
+            {
+                id: 'vertical',
+                name: '3. 심연의 수직 갱도 (Vertical Room)',
+                type: 'vertical',
+                x: 2160, y: 0, width: 960, height: 1120,
+                zoom: 1.0,
+                letterbox: 0,
+                tint: 'rgba(148, 226, 213, 0.05)',
+                borderColor: '#94e2d5',
+                desc: 'Y축 확장 공간 · 정지 상태에서 ↑ 또는 ↓ 키를 길게 누르면 Look Up/Down 작동!'
+            },
+            {
+                id: 'treasure',
+                name: '4. 고대 유물 성소 (Treasure Room)',
+                type: 'treasure',
+                x: 2160, y: 580, width: 960, height: 540,
+                zoom: 1.12,
+                letterbox: 22,
+                tint: 'rgba(249, 226, 175, 0.09)',
+                borderColor: '#f9e2af',
+                desc: '보물 집중 연출을 위한 1.12x 클로즈업 줌인 & 황금 파티클'
+            },
+            {
+                id: 'trap',
+                name: '5. 가시 함정 회랑 (Trap Room)',
+                type: 'trap',
+                x: 1120, y: 580, width: 1040, height: 540,
+                zoom: 1.04,
+                letterbox: 12,
+                tint: 'rgba(203, 166, 247, 0.08)',
+                borderColor: '#cba6f7',
+                desc: '긴장감을 주는 1.04x 근접 배율 · 붉은 함정에 닿으면 넉백 & 화면 진동'
+            },
+            {
+                id: 'boss',
+                name: '6. 심연의 수호자 아레나 (Boss Room)',
+                type: 'boss',
+                x: 0, y: 580, width: 1120, height: 540,
+                zoom: 0.86,
+                letterbox: 38,
+                tint: 'rgba(250, 179, 135, 0.09)',
+                borderColor: '#fab387',
+                desc: '대형 보스전 0.86x 와이드 줌아웃 + 시네마틱 레터박스 + 보스 HP 바'
+            }
+        ];
+
+        // ==========================================
+        // 2. 플레이어, 발판, 적, 함정, 보물 데이터
+        // ==========================================
+        const player = {
+            x: 140,
+            y: 400,
+            width: 30,
+            height: 44,
+            vx: 0,
+            vy: 0,
+            speed: 5.2,
+            jumpPower: -12.6,
+            grounded: false,
+            wasGrounded: false,
+            facing: 1,
+            scaleX: 1,
+            scaleY: 1,
+            coyoteTimer: 0,
+            jumpBufferTimer: 0,
+            dashTimer: 0,
+            dashCooldown: 0,
+            attackTimer: 0,
+            attackCooldown: 0,
+            invulnTimer: 0,
+            hp: 100,
+            maxHp: 100
+        };
+
+        const platforms = [
+            // 1. 이동 통로 (x: 0 ~ 960)
+            { x: 0, y: 490, width: 960, height: 50, color: '#313244' },
+            { x: 340, y: 390, width: 150, height: 18, color: '#585b70' },
+            { x: 600, y: 320, width: 170, height: 18, color: '#585b70' },
+            { x: 0, y: 0, width: 24, height: 540, color: '#313244' },
+
+            // 2. 전투 방 (x: 960 ~ 2160)
+            { x: 960, y: 490, width: 1200, height: 50, color: '#313244' },
+            { x: 1150, y: 380, width: 200, height: 18, color: '#585b70' },
+            { x: 1480, y: 310, width: 220, height: 18, color: '#585b70' },
+            { x: 1820, y: 390, width: 190, height: 18, color: '#585b70' },
+
+            // 3. 수직 방 (x: 2160 ~ 3120, y: 0 ~ 1120)
+            { x: 2160, y: 490, width: 420, height: 24, color: '#45475a' },
+            { x: 2740, y: 580, width: 380, height: 24, color: '#45475a' },
+            { x: 2320, y: 710, width: 280, height: 20, color: '#585b70' },
+            { x: 2680, y: 840, width: 280, height: 20, color: '#585b70' },
+            { x: 2220, y: 960, width: 260, height: 20, color: '#585b70' },
+            { x: 2160, y: 1070, width: 960, height: 50, color: '#313244' },
+            { x: 3096, y: 0, width: 24, height: 1120, color: '#313244' },
+
+            // 4. 보물 방 구역 발판
+            { x: 2520, y: 1000, width: 160, height: 18, color: '#f9e2af' },
+
+            // 5. 함정 방 (x: 1120 ~ 2160, y: 580 ~ 1120)
+            { x: 1120, y: 1070, width: 1040, height: 50, color: '#313244' },
+            { x: 1860, y: 960, width: 160, height: 18, color: '#585b70' },
+            { x: 1580, y: 900, width: 180, height: 18, color: '#585b70' },
+            { x: 1300, y: 960, width: 160, height: 18, color: '#585b70' },
+
+            // 6. 보스 방 (x: 0 ~ 1120, y: 580 ~ 1120)
+            { x: 0, y: 1070, width: 1120, height: 50, color: '#313244' },
+            { x: 220, y: 930, width: 180, height: 18, color: '#585b70' },
+            { x: 720, y: 930, width: 180, height: 18, color: '#585b70' },
+            { x: 0, y: 580, width: 24, height: 540, color: '#313244' }
+        ];
+
+        // 적 & 보스 객체
+        let enemies = [];
+        function initEntities() {
+            enemies = [
+                // 전투 방 일반 적 2기
+                { id: 1, x: 1320, y: 446, width: 34, height: 44, vx: 1.8, minX: 1100, maxX: 1550, hp: 60, maxHp: 60, hitFlash: 0, knockbackX: 0, isBoss: false, name: '타락한 파수병' },
+                { id: 2, x: 1780, y: 446, width: 34, height: 44, vx: -2.0, minX: 1600, maxX: 2050, hp: 60, maxHp: 60, hitFlash: 0, knockbackX: 0, isBoss: false, name: '붉은 검사' },
+                // 보스 방 대형 보스
+                { id: 3, x: 460, y: 974, width: 68, height: 96, vx: 2.2, minX: 140, maxX: 920, hp: 240, maxHp: 240, hitFlash: 0, knockbackX: 0, isBoss: true, name: '심연의 거신 골렘' }
+            ];
+            treasureChest.opened = false;
+        }
+
+        const spikes = [
+            { x: 1480, y: 1052, width: 140, height: 18 },
+            { x: 1760, y: 1052, width: 140, height: 18 }
+        ];
+
+        const treasureChest = {
+            x: 2575, y: 964, width: 50, height: 36, opened: false
+        };
+
+        initEntities();
+
+        // ==========================================
+        // 3. 카메라 & 룸 전환 상태 관리
+        // ==========================================
+        const camera = {
+            x: 0,
+            y: 0,
+            zoom: 1.0,
+            targetZoom: 1.0,
+            lookOffsetY: 0,
+            lookHoldTimer: 0,
+            letterbox: 0,
+            targetLetterbox: 0
+        };
+
+        let currentRoom = rooms[0];
+        let roomBannerTimer = 150;
+
+        function teleportTo(x, y) {
+            player.x = x;
+            player.y = y;
+            player.vx = 0;
+            player.vy = 0;
+            camera.lookOffsetY = 0;
+            spawnParticles(x + player.width / 2, y + player.height / 2, 18, '#89b4fa', 1, 5, 0);
+        }
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            player.hp = player.maxHp;
+            initEntities();
+            teleportTo(140, 400);
+        });
+
+        // ==========================================
+        // 4. 입력 처리
+        // ==========================================
+        const keys = {};
+        window.addEventListener('keydown', e => {
+            initAudio();
+            if (!keys[e.code]) {
+                if (e.code === 'Space' || e.code === 'KeyZ') {
+                    player.jumpBufferTimer = 8;
+                }
+                if (e.code === 'KeyX' && player.attackCooldown <= 0) {
+                    performAttack();
+                }
+                if ((e.code === 'ShiftLeft' || e.code === 'KeyC') && player.dashCooldown <= 0) {
+                    performDash();
+                }
+            }
+            keys[e.code] = true;
+        });
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        function performDash() {
+            player.dashTimer = 10;
+            player.dashCooldown = 32;
+            player.vx = player.facing * 14.5;
+            player.vy = 0;
+            if (juiceEnabled) {
+                player.scaleX = 1.45;
+                player.scaleY = 0.65;
+            }
+            playSound('dash');
+            triggerShake(4, 6, player.facing, 0);
+            spawnParticles(player.x + player.width / 2, player.y + player.height / 2, 12, '#94e2d5', 1, 4, 0);
+        }
+
+        function performAttack() {
+            player.attackTimer = 10;
+            player.attackCooldown = 20;
+            if (juiceEnabled) {
+                player.scaleX = 1.25;
+                player.scaleY = 0.82;
+            }
+            playSound('slash');
+
+            // 공격 히트박스
+            const slashW = 68;
+            const slashH = 52;
+            const slashX = player.facing === 1 ? player.x + player.width - 4 : player.x - slashW + 4;
+            const slashY = player.y - 4;
+
+            // 보물 상자 상호작용
+            if (!treasureChest.opened &&
+                slashX < treasureChest.x + treasureChest.width &&
+                slashX + slashW > treasureChest.x &&
+                slashY < treasureChest.y + treasureChest.height &&
+                slashY + slashH > treasureChest.y) {
+                treasureChest.opened = true;
+                player.hp = player.maxHp;
+                playSound('treasure');
+                triggerHitstop(4);
+                triggerShake(6, 12, 0, -1);
+                triggerZoomPunch(0.035);
+                triggerFlash('#f9e2af', 0.25);
+                spawnParticles(treasureChest.x + 25, treasureChest.y + 10, 35, '#f9e2af', 2, 7, 0.18, 5);
+                spawnFloatingText(treasureChest.x + 25, treasureChest.y - 12, 'HP FULL RECOVER!', '#f9e2af');
+            }
+
+            // 적 피격 판정
+            let hitAny = false;
+            for (let enemy of enemies) {
+                if (enemy.hp <= 0) continue;
+                if (
+                    slashX < enemy.x + enemy.width &&
+                    slashX + slashW > enemy.x &&
+                    slashY < enemy.y + enemy.height &&
+                    slashY + slashH > enemy.y
+                ) {
+                    hitAny = true;
+                    const dmg = 20;
+                    enemy.hp = Math.max(0, enemy.hp - dmg);
+                    enemy.hitFlash = 8;
+                    enemy.knockbackX = player.facing * (enemy.isBoss ? 3.5 : 8.5);
+
+                    // 플레이어 반동(Recoil)
+                    player.vx = -player.facing * 3.5;
+
+                    const hitX = enemy.x + enemy.width / 2;
+                    const hitY = enemy.y + enemy.height / 2;
+
+                    spawnParticles(hitX, hitY, enemy.isBoss ? 22 : 16, '#f38ba8', 2.5, 8.5, 0.2, 4.5);
+                    spawnParticles(hitX, hitY, 8, '#ffffff', 1.5, 5, 0.1, 3);
+                    spawnFloatingText(hitX, enemy.y - 10, `-${dmg}`, '#f9e2af');
+
+                    if (enemy.hp === 0) {
+                        triggerHitstop(7);
+                        triggerShake(11, 18, player.facing, 0);
+                        triggerZoomPunch(0.04);
+                        triggerFlash('#ffffff', 0.3);
+                        spawnParticles(hitX, hitY, 40, '#fab387', 2, 9, 0.22, 6);
+                        spawnFloatingText(hitX, enemy.y - 28, 'DEFEATED!', '#a6e3a1');
+                    }
+                }
+            }
+
+            if (hitAny) {
+                playSound('hit');
+                triggerHitstop(4);
+                triggerShake(7, 10, player.facing, 0);
+                triggerZoomPunch(0.025);
+            }
+        }
+
+        // ==========================================
+        // 5. 물리 & 엔티티 업데이트
+        // ==========================================
+        function update() {
+            // 화면 플래시 및 줌 펀치 감쇠
+            if (juice.screenFlashAlpha > 0) juice.screenFlashAlpha = Math.max(0, juice.screenFlashAlpha - 0.03);
+            juice.zoomPunch *= 0.82;
+
+            // 파티클 업데이트 (히트스톱 중에도 미세하게 유지하거나 함께 정지)
+            for (let i = juice.particles.length - 1; i >= 0; i--) {
+                const p = juice.particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += p.gravity;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) juice.particles.splice(i, 1);
+            }
+
+            for (let i = juice.ghosts.length - 1; i >= 0; i--) {
+                juice.ghosts[i].alpha -= 0.06;
+                if (juice.ghosts[i].alpha <= 0) juice.ghosts.splice(i, 1);
+            }
+
+            for (let i = juice.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = juice.floatingTexts[i];
+                ft.y += ft.vy;
+                ft.alpha -= 0.022;
+                if (ft.alpha <= 0) juice.floatingTexts.splice(i, 1);
+            }
+
+            // 히트스톱(역경직) 처리: 타격 순간 프레임을 잠시 멈춰 타격감 극대화
+            if (juice.hitstopTimer > 0) {
+                juice.hitstopTimer--;
+                return;
+            }
+
+            // 타이머 감소
+            if (player.coyoteTimer > 0) player.coyoteTimer--;
+            if (player.jumpBufferTimer > 0) player.jumpBufferTimer--;
+            if (player.dashCooldown > 0) player.dashCooldown--;
+            if (player.attackTimer > 0) player.attackTimer--;
+            if (player.attackCooldown > 0) player.attackCooldown--;
+            if (player.invulnTimer > 0) player.invulnTimer--;
+            if (roomBannerTimer > 0) roomBannerTimer--;
+
+            // 스케일 복원 (Squash & Stretch 스프링 복귀)
+            player.scaleX += (1 - player.scaleX) * 0.22;
+            player.scaleY += (1 - player.scaleY) * 0.22;
+
+            // 대시 또는 일반 이동
+            if (player.dashTimer > 0) {
+                player.dashTimer--;
+                if (juiceEnabled && player.dashTimer % 2 === 0) {
+                    juice.ghosts.push({
+                        x: player.x, y: player.y,
+                        width: player.width, height: player.height,
+                        alpha: 0.55, color: '#94e2d5'
+                    });
+                }
+            } else {
+                if (keys['ArrowLeft']) {
+                    player.vx = -player.speed;
+                    player.facing = -1;
+                } else if (keys['ArrowRight']) {
+                    player.vx = player.speed;
+                    player.facing = 1;
+                } else {
+                    player.vx *= 0.72;
+                    if (Math.abs(player.vx) < 0.2) player.vx = 0;
+                }
+                player.vy += world.gravity;
+            }
+
+            // 코요테 타임 & 점프 버퍼 적용 점프
+            if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
+                player.vy = player.jumpPower;
+                player.grounded = false;
+                player.coyoteTimer = 0;
+                player.jumpBufferTimer = 0;
+                if (juiceEnabled) {
+                    player.scaleX = 0.68;
+                    player.scaleY = 1.38;
+                }
+                playSound('jump');
+                spawnParticles(player.x + player.width / 2, player.y + player.height, 10, '#cdd6f4', 1, 3.5, 0.1, 3.5);
+            }
+
+            // 가변 점프 높이 (점프 키를 일찍 떼면 상승 감속)
+            if (!keys['Space'] && !keys['KeyZ'] && player.vy < -4.5) {
+                player.vy *= 0.85;
+            }
+
+            // X축 이동 & 발판 충돌
+            player.x += player.vx;
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > world.width) player.x = world.width - player.width;
+
+            for (let plat of platforms) {
+                if (rectIntersect(player, plat)) {
+                    if (player.vx > 0) player.x = plat.x - player.width;
+                    else if (player.vx < 0) player.x = plat.x + plat.width;
+                    player.vx = 0;
+                }
+            }
+
+            // Y축 이동 & 발판 충돌
+            player.wasGrounded = player.grounded;
+            const prevVy = player.vy;
+            player.y += player.vy;
+            player.grounded = false;
+
+            for (let plat of platforms) {
+                if (rectIntersect(player, plat)) {
+                    if (player.vy > 0) {
+                        player.y = plat.y - player.height;
+                        player.vy = 0;
+                        player.grounded = true;
+                        player.coyoteTimer = 6;
+
+                        // 착지 순간 스쿼시 & 먼지 파티클 주스
+                        if (!player.wasGrounded && prevVy > 3) {
+                            if (juiceEnabled) {
+                                const impact = Math.min(prevVy / 14, 1);
+                                player.scaleX = 1 + 0.36 * impact;
+                                player.scaleY = 1 - 0.30 * impact;
+                            }
+                            playSound('land');
+                            spawnParticles(player.x + player.width / 2, player.y + player.height, 8, '#a6adc8', 0.8, 3, 0.05, 3);
+                        }
+                    } else if (player.vy < 0) {
+                        player.y = plat.y + plat.height;
+                        player.vy = 0;
+                    }
+                }
+            }
+
+            // 달리기 발자국 먼지
+            if (player.grounded && Math.abs(player.vx) > 3.5 && Math.random() < 0.25) {
+                spawnParticles(player.x + player.width / 2, player.y + player.height, 1, '#7f849c', 0.3, 1.2, -0.02, 2.5);
+            }
+
+            // 적 AI & 충돌
+            for (let enemy of enemies) {
+                if (enemy.hp <= 0) continue;
+                if (enemy.hitFlash > 0) enemy.hitFlash--;
+
+                enemy.x += enemy.vx + enemy.knockbackX;
+                enemy.knockbackX *= 0.8;
+
+                if (enemy.x < enemy.minX) { enemy.x = enemy.minX; enemy.vx = Math.abs(enemy.vx); }
+                if (enemy.x + enemy.width > enemy.maxX) { enemy.x = enemy.maxX - enemy.width; enemy.vx = -Math.abs(enemy.vx); }
+
+                if (player.invulnTimer <= 0 && player.dashTimer <= 0 && rectIntersect(player, enemy)) {
+                    damagePlayer(enemy.isBoss ? 20 : 12, enemy.x + enemy.width / 2);
+                }
+            }
+
+            // 가시 함정 충돌
+            for (let sp of spikes) {
+                if (player.invulnTimer <= 0 && rectIntersect(player, sp)) {
+                    damagePlayer(15, sp.x + sp.width / 2);
+                    player.vy = -9.5;
+                }
+            }
+
+            updateRoomAndCamera();
+        }
+
+        function damagePlayer(amount, sourceX) {
+            player.hp = Math.max(0, player.hp - amount);
+            player.invulnTimer = 45;
+            const pushDir = player.x + player.width / 2 < sourceX ? -1 : 1;
+            player.vx = pushDir * 7;
+            player.vy = -6;
+
+            playSound('hurt');
+            triggerHitstop(5);
+            triggerShake(10, 14, pushDir, -0.5);
+            triggerFlash('#f38ba8', 0.32);
+            spawnParticles(player.x + player.width / 2, player.y + player.height / 2, 18, '#f38ba8', 2, 6, 0.2, 4);
+            spawnFloatingText(player.x + player.width / 2, player.y - 10, `-${amount}`, '#f38ba8');
+
+            if (player.hp === 0) {
+                setTimeout(() => {
+                    player.hp = player.maxHp;
+                    initEntities();
+                    teleportTo(140, 400);
+                }, 400);
+            }
+        }
+
+        function rectIntersect(a, b) {
+            return a.x < b.x + b.width &&
+                   a.x + a.width > b.x &&
+                   a.y < b.y + b.height &&
+                   a.y + a.height > b.y;
+        }
+
+        // ==========================================
+        // 6. 룸 영역 감지 & 카메라(Look Up/Down 포함)
+        // ==========================================
+        function updateRoomAndCamera() {
+            const cx = player.x + player.width / 2;
+            const cy = player.y + player.height / 2;
+
+            // 현재 플레이어가 속한 방 탐색
+            let detectedRoom = currentRoom;
+            for (let r of rooms) {
+                if (cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height) {
+                    detectedRoom = r;
+                    break;
+                }
+            }
+
+            // 방 전환 이벤트 (onEnterRoom)
+            if (detectedRoom.id !== currentRoom.id) {
+                currentRoom = detectedRoom;
+                roomBannerTimer = 140;
+                camera.targetZoom = currentRoom.zoom;
+                camera.targetLetterbox = currentRoom.letterbox;
+
+                if (currentRoom.type === 'boss' || currentRoom.type === 'combat') {
+                    triggerShake(5, 10, 0, 1);
+                }
+            }
+
+            // 줌 & 레터박스 부드러운 보간
+            camera.zoom += (camera.targetZoom - camera.zoom) * 0.08;
+            camera.letterbox += (camera.targetLetterbox - camera.letterbox) * 0.1;
+
+            const effectiveZoom = camera.zoom + juice.zoomPunch;
+            const viewW = canvas.width / effectiveZoom;
+            const viewH = canvas.height / effectiveZoom;
+
+            // 스펠렁키식 Look Up / Down (방의 높이가 카메라 뷰포트보다 클 때 활성화)
+            const canLookVertical = currentRoom.height > viewH + 20;
+            const isStandingStill = player.grounded && Math.abs(player.vx) < 0.5;
+
+            let targetLookY = 0;
+            if (canLookVertical && isStandingStill && (keys['ArrowDown'] || keys['ArrowUp'])) {
+                camera.lookHoldTimer++;
+                if (camera.lookHoldTimer > 12) {
+                    targetLookY = keys['ArrowDown'] ? 190 : -190;
+                }
+            } else {
+                camera.lookHoldTimer = 0;
+            }
+            camera.lookOffsetY += (targetLookY - camera.lookOffsetY) * 0.1;
+
+            // 기본 추적 목표 위치
+            let targetX = cx - viewW / 2 + player.facing * 45;
+            let targetY = cy - viewH / 2 + camera.lookOffsetY;
+
+            // 현재 방의 경계(Room Bounds) 내로 카메라 클램핑
+            const minX = currentRoom.x;
+            const maxX = Math.max(currentRoom.x, currentRoom.x + currentRoom.width - viewW);
+            const minY = currentRoom.y;
+            const maxY = Math.max(currentRoom.y, currentRoom.y + currentRoom.height - viewH);
+
+            targetX = Math.max(minX, Math.min(targetX, maxX));
+            targetY = Math.max(minY, Math.min(targetY, maxY));
+
+            camera.x += (targetX - camera.x) * 0.12;
+            camera.y += (targetY - camera.y) * 0.12;
+        }
+
+        // ==========================================
+        // 7. 렌더링
+        // ==========================================
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const effectiveZoom = camera.zoom + juice.zoomPunch;
+
+            // 방향성 화면 진동 오프셋 계산
+            let shakeX = 0;
+            let shakeY = 0;
+            if (juice.shakeTime > 0) {
+                const mag = juice.shakeIntensity * (juice.shakeTime / 14);
+                const rand = (Math.random() - 0.5) * 2;
+                shakeX = (juice.shakeDirX !== 0 ? juice.shakeDirX * mag * Math.sin(juice.shakeTime * 1.8) : rand * mag);
+                shakeY = (juice.shakeDirY !== 0 ? juice.shakeDirY * mag * Math.sin(juice.shakeTime * 1.8) : (Math.random() - 0.5) * 2 * mag);
+                juice.shakeTime--;
+                if (juice.shakeTime <= 0) juice.shakeIntensity = 0;
+            }
+
+            ctx.save();
+            ctx.translate(shakeX, shakeY);
+            ctx.scale(effectiveZoom, effectiveZoom);
+            ctx.translate(-camera.x, -camera.y);
+
+            // 1. 각 방의 배경 틴트 & 공간 경계선 그리기
+            for (let r of rooms) {
+                ctx.fillStyle = r.tint;
+                ctx.fillRect(r.x, r.y, r.width, r.height);
+
+                ctx.strokeStyle = r.id === currentRoom.id ? r.borderColor : 'rgba(69, 71, 90, 0.45)';
+                ctx.lineWidth = r.id === currentRoom.id ? 3 : 1;
+                ctx.strokeRect(r.x + 1, r.y + 1, r.width - 2, r.height - 2);
+
+                // 배경 격자
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+                ctx.lineWidth = 1;
+                for (let gx = r.x; gx < r.x + r.width; gx += 80) {
+                    ctx.beginPath(); ctx.moveTo(gx, r.y); ctx.lineTo(gx, r.y + r.height); ctx.stroke();
+                }
+                for (let gy = r.y; gy < r.y + r.height; gy += 80) {
+                    ctx.beginPath(); ctx.moveTo(r.x, gy); ctx.lineTo(r.x + r.width, gy); ctx.stroke();
+                }
+            }
+
+            // 2. 발판 그리기
+            for (let plat of platforms) {
+                ctx.fillStyle = plat.color;
+                ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+                ctx.fillStyle = 'rgba(255,255,255,0.12)';
+                ctx.fillRect(plat.x, plat.y, plat.width, 3);
+            }
+
+            // 3. 가시 함정 그리기
+            for (let sp of spikes) {
+                ctx.fillStyle = '#f38ba8';
+                const spikeCount = Math.floor(sp.width / 14);
+                const w = sp.width / spikeCount;
+                for (let i = 0; i < spikeCount; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(sp.x + i * w, sp.y + sp.height);
+                    ctx.lineTo(sp.x + i * w + w / 2, sp.y);
+                    ctx.lineTo(sp.x + (i + 1) * w, sp.y + sp.height);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            // 4. 보물 상자 그리기
+            ctx.fillStyle = treasureChest.opened ? '#6c7086' : '#f9e2af';
+            ctx.fillRect(treasureChest.x, treasureChest.y, treasureChest.width, treasureChest.height);
+            ctx.strokeStyle = '#11111b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(treasureChest.x, treasureChest.y, treasureChest.width, treasureChest.height);
+            if (!treasureChest.opened) {
+                ctx.fillStyle = '#fab387';
+                ctx.fillRect(treasureChest.x + 20, treasureChest.y + 12, 10, 10);
+            }
+
+            // 5. 적 & 보스 그리기
+            for (let enemy of enemies) {
+                if (enemy.hp <= 0) continue;
+                ctx.fillStyle = enemy.hitFlash > 0 ? '#ffffff' : (enemy.isBoss ? '#fab387' : '#f38ba8');
+                ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+
+                // 눈
+                ctx.fillStyle = '#11111b';
+                const eyeOffset = enemy.vx >= 0 ? enemy.width - 14 : 6;
+                ctx.fillRect(enemy.x + eyeOffset, enemy.y + 12, 8, 8);
+
+                // 일반 적 머리 위 미니 체력바
+                if (!enemy.isBoss) {
+                    ctx.fillStyle = '#11111b';
+                    ctx.fillRect(enemy.x, enemy.y - 10, enemy.width, 5);
+                    ctx.fillStyle = '#a6e3a1';
+                    ctx.fillRect(enemy.x, enemy.y - 10, enemy.width * (enemy.hp / enemy.maxHp), 5);
+                }
+            }
+
+            // 6. 플레이어 대시 잔상(Ghost Trail)
+            for (let g of juice.ghosts) {
+                ctx.fillStyle = `rgba(148, 226, 213, ${g.alpha})`;
+                ctx.fillRect(g.x, g.y, g.width, g.height);
+            }
+
+            // 7. 플레이어 (Squash & Stretch 적용)
+            if (player.invulnTimer % 4 < 2) {
+                ctx.save();
+                const pivotX = player.x + player.width / 2;
+                const pivotY = player.y + player.height;
+                ctx.translate(pivotX, pivotY);
+                ctx.scale(player.scaleX, player.scaleY);
+
+                ctx.fillStyle = '#89b4fa';
+                ctx.fillRect(-player.width / 2, -player.height, player.width, player.height);
+
+                // 스카프/머플러 포인트
+                ctx.fillStyle = '#f38ba8';
+                ctx.fillRect(-player.width / 2, -player.height + 14, player.width, 6);
+
+                // 눈
+                ctx.fillStyle = '#11111b';
+                const pEyeX = player.facing === 1 ? 4 : -11;
+                ctx.fillRect(pEyeX, -player.height + 6, 7, 7);
+                ctx.restore();
+            }
+
+            // 8. 근접 검기 슬래시 이펙트
+            if (player.attackTimer > 0) {
+                ctx.save();
+                const progress = 1 - player.attackTimer / 10;
+                ctx.strokeStyle = `rgba(255, 255, 255, ${1 - progress * 0.7})`;
+                ctx.lineWidth = 6 * (1 - progress * 0.5);
+                ctx.beginPath();
+                const centerX = player.x + player.width / 2;
+                const centerY = player.y + player.height / 2;
+                if (player.facing === 1) {
+                    ctx.arc(centerX + 10, centerY, 44, -0.9, 0.9);
+                } else {
+                    ctx.arc(centerX - 10, centerY, 44, Math.PI - 0.9, Math.PI + 0.9);
+                }
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 9. 파티클 & 데미지 플로팅 텍스트
+            for (let p of juice.particles) {
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            for (let ft of juice.floatingTexts) {
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.globalAlpha = 1;
+            ctx.textAlign = 'left';
+
+            ctx.restore();
+
+            // ==========================================
+            // 10. 화면 고정 UI & 시네마틱 레터박스
+            // ==========================================
+            if (camera.letterbox > 0.5) {
+                ctx.fillStyle = '#050508';
+                ctx.fillRect(0, 0, canvas.width, camera.letterbox);
+                ctx.fillRect(0, canvas.height - camera.letterbox, canvas.width, camera.letterbox);
+            }
+
+            // 피격/보물 화면 플래시
+            if (juice.screenFlashAlpha > 0) {
+                ctx.fillStyle = juice.screenFlashColor;
+                ctx.globalAlpha = juice.screenFlashAlpha;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.globalAlpha = 1;
+            }
+
+            // 상단 좌측 HUD (플레이어 체력 & 현재 룸 정보)
+            const hudY = Math.max(14, camera.letterbox + 10);
+            ctx.fillStyle = 'rgba(17, 17, 27, 0.78)';
+            ctx.fillRect(14, hudY, 390, 68);
+            ctx.strokeStyle = currentRoom.borderColor;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(14, hudY, 390, 68);
+
+            // HP 바
+            ctx.fillStyle = '#313244';
+            ctx.fillRect(26, hudY + 12, 160, 12);
+            ctx.fillStyle = '#a6e3a1';
+            ctx.fillRect(26, hudY + 12, 160 * (player.hp / player.maxHp), 12);
+            ctx.fillStyle = '#cdd6f4';
+            ctx.font = 'bold 11px monospace';
+            ctx.fillText(`HP ${player.hp}/${player.maxHp}  |  ZOOM ${effectiveZoom.toFixed(2)}x`, 196, hudY + 22);
+
+            // 룸 이름 & 설명
+            ctx.fillStyle = currentRoom.borderColor;
+            ctx.font = 'bold 13px sans-serif';
+            ctx.fillText(currentRoom.name, 26, hudY + 42);
+            ctx.fillStyle = '#a6adc8';
+            ctx.font = '11px sans-serif';
+            ctx.fillText(currentRoom.desc, 26, hudY + 59);
+
+            // 수직 방 Look Up / Down 안내 인디케이터
+            if (Math.abs(camera.lookOffsetY) > 15) {
+                ctx.fillStyle = 'rgba(148, 226, 213, 0.9)';
+                ctx.font = 'bold 13px sans-serif';
+                ctx.textAlign = 'center';
+                const label = camera.lookOffsetY > 0 ? '▼ LOOKING DOWN ▼' : '▲ LOOKING UP ▲';
+                ctx.fillText(label, canvas.width / 2, camera.lookOffsetY > 0 ? canvas.height - 22 : 28);
+                ctx.textAlign = 'left';
+            }
+
+            // 방 진입 배너 연출
+            if (roomBannerTimer > 0) {
+                const alpha = Math.min(1, roomBannerTimer / 30);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = 'rgba(17, 17, 27, 0.85)';
+                ctx.fillRect(canvas.width / 2 - 210, canvas.height / 2 - 36, 420, 56);
+                ctx.strokeStyle = currentRoom.borderColor;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(canvas.width / 2 - 210, canvas.height / 2 - 36, 420, 56);
+                ctx.fillStyle = currentRoom.borderColor;
+                ctx.font = 'bold 18px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(currentRoom.name, canvas.width / 2, canvas.height / 2 - 2);
+                ctx.restore();
+            }
+
+            // 보스 방 전용 하단 보스 체력 바
+            const boss = enemies.find(e => e.isBoss);
+            if (currentRoom.type === 'boss' && boss && boss.hp > 0) {
+                const barW = 520;
+                const barX = (canvas.width - barW) / 2;
+                const barY = canvas.height - camera.letterbox - 34;
+                ctx.fillStyle = 'rgba(17, 17, 27, 0.85)';
+                ctx.fillRect(barX - 8, barY - 22, barW + 16, 42);
+                ctx.fillStyle = '#fab387';
+                ctx.font = 'bold 12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(boss.name, canvas.width / 2, barY - 7);
+                ctx.fillStyle = '#313244';
+                ctx.fillRect(barX, barY, barW, 12);
+                ctx.fillStyle = '#f38ba8';
+                ctx.fillRect(barX, barY, barW * (boss.hp / boss.maxHp), 12);
+                ctx.textAlign = 'left';
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // 페이지 내부 다운로드 버튼 동작
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+            const htmlText = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'metroidvania_juice_edition.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+
+        loop();
+    </script>
+</body>
+</html>

@@ -12,6 +12,9 @@ public abstract class Scene
     /// <summary>이 장면의 오브젝트들.
     public World World { get; } = new World();
 
+    /// <summary>있으면 World를 이 카메라로 본다. 없으면 월드 좌표 = 화면 좌표. (v0.11.0)</summary>
+    public Camera? Camera { get; set; }
+
     /// <summary>스택에 올라올 때 한 번.</summary>
     public virtual void Enter() { }
 
