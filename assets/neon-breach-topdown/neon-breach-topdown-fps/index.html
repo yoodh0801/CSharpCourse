@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAT-OPS // Top-Down Tactical Shooter</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas" width="1024" height="640"></canvas>
+
+    <!-- HUD (게임 플레이 중 표시) -->
+    <div id="hud-layer" class="ui-layer hidden">
+      <div class="hud-top">
+        <div class="hud-box">
+          <div class="hud-label">HP</div>
+          <div class="bar-bg"><div id="hp-bar" class="bar-fill hp"></div></div>
+          <div id="hp-text" class="hud-value">100 / 100</div>
+        </div>
+        <div class="hud-box center">
+          <div id="stage-text" class="hud-title">STAGE 1</div>
+          <div id="enemy-count-text" class="hud-sub">ENEMIES: 0</div>
+        </div>
+        <div class="hud-box right">
+          <div class="hud-label">CREDITS</div>
+          <div id="gold-text" class="hud-gold">0 G</div>
+          <div id="weapon-text" class="hud-sub">PISTOL</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 타이틀 장면 -->
+    <div id="scene-title" class="ui-layer modal-overlay">
+      <div class="panel tween-target" id="panel-title">
+        <div class="badge">SAT COLLISION ENGINE v1.0</div>
+        <h1 class="game-title">NEON BREACH</h1>
+        <p class="game-desc">WASD 이동 · 마우스 조준 및 사격 · 폴리곤 SAT 물리 충돌 기반 탑뷰 슈터</p>
+        <div class="btn-group">
+          <button id="btn-start" class="btn primary">작전 시작 (START)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 상점 장면 (스테이지 클리어 후 다음 스테이지 전 정비) -->
+    <div id="scene-shop" class="ui-layer modal-overlay hidden">
+      <div class="panel wide tween-target" id="panel-shop">
+        <div class="panel-header">
+          <div>
+            <div class="badge">TACTICAL ARMORY</div>
+            <h2>무기고 및 업그레이드</h2>
+          </div>
+          <div class="shop-wallet">보유 자금: <span id="shop-gold">0</span> G</div>
+        </div>
+        <div id="shop-items" class="shop-grid"></div>
+        <div class="btn-group right">
+          <button id="btn-next-stage" class="btn primary">다음 스테이지 출격 &rarr;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 결과 장면 (게임 오버 또는 올 클리어) -->
+    <div id="scene-result" class="ui-layer modal-overlay hidden">
+      <div class="panel tween-target" id="panel-result">
+        <div id="result-badge" class="badge">MISSION REPORT</div>
+        <h2 id="result-title">작전 종료</h2>
+        <div class="stats-box">
+          <div class="stat-row"><span>도달 스테이지</span><strong id="res-stage">1</strong></div>
+          <div class="stat-row"><span>처치한 적</span><strong id="res-kills">0</strong></div>
+          <div class="stat-row"><span>누적 획득 자금</span><strong id="res-gold">0 G</strong></div>
+        </div>
+        <div class="btn-group">
+          <button id="btn-restart" class="btn primary">새 게임 재시작 (PLAY AGAIN)</button>
+          <button id="btn-to-title" class="btn secondary">타이틀로</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 데이터 계층과 기능 계층 분리 로드 -->
+  <script src="js/data.js"></script>
+  <script src="js/tween.js"></script>
+  <script src="js/sat.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
