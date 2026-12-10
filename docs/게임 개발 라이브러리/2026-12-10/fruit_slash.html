@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>후르츠 슬래시 2D (Fruit Slash)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: radial-gradient(circle at center, #2d1b12 0%, #140b07 100%);
+      color: #fef3c7;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .game-frame {
+      position: relative;
+      width: 900px;
+      height: 600px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      border: 3px solid #5c3a21;
+      background: #23140b;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    .hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+    .score-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .score-main {
+      font-size: 36px;
+      font-weight: 900;
+      color: #fbbf24;
+      text-shadow: 0 3px 8px rgba(0, 0, 0, 0.8);
+      line-height: 1;
+    }
+    .best-score {
+      font-size: 13px;
+      font-weight: 700;
+      color: #d97706;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    }
+    .lives-panel {
+      display: flex;
+      gap: 8px;
+      font-size: 28px;
+      font-weight: 900;
+    }
+    .life-mark {
+      color: #475569;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+      transition: transform 0.2s, color 0.2s;
+    }
+    .life-mark.lost {
+      color: #ef4444;
+      transform: scale(1.2);
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 9, 5, 0.82);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      text-align: center;
+      backdrop-filter: blur(4px);
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 {
+      font-size: 46px;
+      color: #fbbf24;
+      text-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
+      letter-spacing: -1px;
+    }
+    .overlay p {
+      font-size: 16px;
+      color: #fde68a;
+      line-height: 1.6;
+    }
+    .btn-play {
+      padding: 14px 36px;
+      font-size: 20px;
+      font-weight: 800;
+      color: #1c1008;
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45);
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .btn-play:hover { filter: brightness(1.08); }
+    .btn-play:active { transform: scale(0.95); }
+  </style>
+</head>
+<body>
+
+  <div class="game-frame">
+    <canvas id="gameCanvas" width="900" height="600"></canvas>
+
+    <div class="hud">
+      <div class="score-panel">
+        <div class="score-main" id="scoreText">0</div>
+        <div class="best-score">최고 기록: <span id="bestText">0</span></div>
+      </div>
+      <div class="lives-panel" id="livesPanel">
+        <span class="life-mark" id="life1">✖</span>
+        <span class="life-mark" id="life2">✖</span>
+        <span class="life-mark" id="life3">✖</span>
+      </div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <h1>🍉 후르츠 슬래시</h1>
+      <p>마우스를 드래그(또는 터치)하여 날아오르는 과일을 베어 넘기세요!<br>폭탄(💣)을 건드리거나 과일을 3번 놓치면 게임이 종료됩니다.<br>한 번의 스와이프로 여러 과일을 동시에 베면 콤보 보너스를 얻습니다.</p>
+      <button class="btn-play" id="startBtn">게임 시작</button>
+    </div>
+
+    <div class="overlay hidden" id="gameOverOverlay">
+      <h1 id="gameOverTitle">게임 오버!</h1>
+      <p id="finalScoreText">최종 점수: 0점</p>
+      <button class="btn-play" id="restartBtn">다시 도전하기</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreText = document.getElementById('scoreText');
+    const bestText = document.getElementById('bestText');
+    const lifeMarks = [
+      document.getElementById('life1'),
+      document.getElementById('life2'),
+      document.getElementById('life3')
+    ];
+    const startOverlay = document.getElementById('startOverlay');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const gameOverTitle = document.getElementById('gameOverTitle');
+    const finalScoreText = document.getElementById('finalScoreText');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    // 과일 정의 (겉껍질, 속살, 씨앗, 과즙 색상, 반지름)
+    const FRUIT_TYPES = [
+      { name: 'watermelon', outer: '#15803d', inner: '#ef4444', seed: '#1e293b', juice: '#ef4444', radius: 42 },
+      { name: 'orange',     outer: '#ea580c', inner: '#fb923c', seed: '#fef3c7', juice: '#f97316', radius: 33 },
+      { name: 'lemon',      outer: '#eab308', inner: '#fef08a', seed: '#ffffff', juice: '#facc15', radius: 30 },
+      { name: 'apple',      outer: '#b91c1c', inner: '#fef9c3', seed: '#451a03', juice: '#dc2626', radius: 34 },
+      { name: 'kiwi',       outer: '#78350f', inner: '#84cc16', seed: '#0f172a', juice: '#a3e635', radius: 28 },
+      { name: 'grape',      outer: '#6b21a8', inner: '#c084fc', seed: '#f3e8ff', juice: '#9333ea', radius: 31 }
+    ];
+
+    let bestScore = parseInt(localStorage.getItem('fruit_slash_best') || '0', 10);
+    bestText.textContent = bestScore;
+
+    let isRunning = false;
+    let score = 0;
+    let missed = 0;
+    let elapsed = 0;
+    let spawnTimer = 0;
+    let screenShake = 0;
+    let flashAlpha = 0;
+
+    let items = [];      // 날아오르는 과일 & 폭탄
+    let halves = [];     // 잘린 과일 반쪽 조각
+    let particles = [];  // 과즙 및 폭발 파티클
+    let stains = [];     // 배경 나무판에 남는 과즙 얼룩
+    let popups = [];     // 점수 및 콤보 텍스트
+
+    // 칼날 궤적 관리
+    let isSlicing = false;
+    let bladeTrail = [];
+    let currentSwipeHits = [];
+    let swipeTimer = 0;
+
+    function getPointerPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: (clientX - rect.left) * (canvas.width / rect.width),
+        y: (clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function startSlice(e) {
+      if (!isRunning) return;
+      isSlicing = true;
+      const pos = getPointerPos(e);
+      bladeTrail = [{ x: pos.x, y: pos.y, t: performance.now() }];
+      currentSwipeHits = [];
+    }
+
+    function moveSlice(e) {
+      if (!isRunning || !isSlicing) return;
+      const pos = getPointerPos(e);
+      const prev = bladeTrail[bladeTrail.length - 1];
+      bladeTrail.push({ x: pos.x, y: pos.y, t: performance.now() });
+      if (bladeTrail.length > 18) bladeTrail.shift();
+
+      if (prev) {
+        checkSliceCollision(prev.x, prev.y, pos.x, pos.y);
+      }
+    }
+
+    function endSlice() {
+      isSlicing = false;
+      evaluateCombo();
+    }
+
+    canvas.addEventListener('mousedown', startSlice);
+    canvas.addEventListener('mousemove', moveSlice);
+    window.addEventListener('mouseup', endSlice);
+
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startSlice(e); }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); moveSlice(e); }, { passive: false });
+    window.addEventListener('touchend', endSlice);
+
+    function evaluateCombo() {
+      if (currentSwipeHits.length >= 3) {
+        const bonus = currentSwipeHits.length;
+        score += bonus;
+        scoreText.textContent = score;
+        updateBest();
+
+        const lastHit = currentSwipeHits[currentSwipeHits.length - 1];
+        popups.push({
+          x: lastHit.x,
+          y: lastHit.y - 25,
+          text: `${bonus} COMBO! +${bonus}`,
+          color: '#fde047',
+          size: 26,
+          t: 0,
+          duration: 1.0
+        });
+      }
+      currentSwipeHits = [];
+    }
+
+    function updateBest() {
+      if (score > bestScore) {
+        bestScore = score;
+        bestText.textContent = bestScore;
+        localStorage.setItem('fruit_slash_best', bestScore);
+      }
+    }
+
+    // 선분과 원의 충돌 판정
+    function lineCircleIntersect(x1, y1, x2, y2, cx, cy, r) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(cx - x1, cy - y1) <= r;
+
+      let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      const closestX = x1 + t * dx;
+      const closestY = y1 + t * dy;
+      return Math.hypot(cx - closestX, cy - closestY) <= r;
+    }
+
+    function checkSliceCollision(x1, y1, x2, y2) {
+      const speed = Math.hypot(x2 - x1, y2 - y1);
+      if (speed < 4) return; // 너무 느린 움직임은 베기 판정 제외
+
+      const sliceAngle = Math.atan2(y2 - y1, x2 - x1);
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        const item = items[i];
+        if (item.sliced) continue;
+
+        if (lineCircleIntersect(x1, y1, x2, y2, item.x, item.y, item.radius + 6)) {
+          item.sliced = true;
+
+          if (item.isBomb) {
+            triggerBombExplosion(item.x, item.y);
+            items.splice(i, 1);
+            return;
+          } else {
+            sliceFruit(item, sliceAngle);
+            items.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    function sliceFruit(fruit, angle) {
+      score += 1;
+      scoreText.textContent = score;
+      updateBest();
+
+      currentSwipeHits.push({ x: fruit.x, y: fruit.y });
+      swipeTimer = 0.18;
+
+      // 1. 배경 과즙 얼룩 추가
+      stains.push({
+        x: fruit.x,
+        y: fruit.y,
+        radius: fruit.radius * (0.9 + Math.random() * 0.4),
+        color: fruit.type.juice,
+        alpha: 0.28
+      });
+      if (stains.length > 25) stains.shift();
+
+      // 2. 잘린 과일 반쪽 2개 생성
+      const perpAngle = angle + Math.PI / 2;
+      const splitSpeed = 95;
+      [-1, 1].forEach(dir => {
+        halves.push({
+          x: fruit.x + Math.cos(perpAngle) * dir * 8,
+          y: fruit.y + Math.sin(perpAngle) * dir * 8,
+          vx: fruit.vx + Math.cos(perpAngle) * dir * splitSpeed,
+          vy: fruit.vy - 60 + Math.sin(perpAngle) * dir * splitSpeed,
+          angle: angle,
+          vAngle: dir * (3 + Math.random() * 4),
+          dir: dir,
+          type: fruit.type
+        });
+      });
+
+      // 3. 과즙 물방울 파티클 생성
+      for (let p = 0; p < 18; p++) {
+        const pAngle = Math.random() * Math.PI * 2;
+        const pSpeed = 80 + Math.random() * 260;
+        particles.push({
+          x: fruit.x,
+          y: fruit.y,
+          vx: Math.cos(pAngle) * pSpeed,
+          vy: Math.sin(pAngle) * pSpeed,
+          radius: 3 + Math.random() * 5,
+          color: fruit.type.juice,
+          alpha: 1,
+          decay: 1.4 + Math.random() * 0.8
+        });
+      }
+
+      popups.push({
+        x: fruit.x,
+        y: fruit.y,
+        text: '+1',
+        color: '#ffffff',
+        size: 20,
+        t: 0,
+        duration: 0.65
+      });
+    }
+
+    function triggerBombExplosion(x, y) {
+      screenShake = 24;
+      flashAlpha = 0.95;
+
+      for (let p = 0; p < 45; p++) {
+        const pAngle = Math.random() * Math.PI * 2;
+        const pSpeed = 120 + Math.random() * 420;
+        particles.push({
+          x, y,
+          vx: Math.cos(pAngle) * pSpeed,
+          vy: Math.sin(pAngle) * pSpeed,
+          radius: 4 + Math.random() * 7,
+          color: p % 2 === 0 ? '#f97316' : '#facc15',
+          alpha: 1,
+          decay: 1.1 + Math.random() * 0.6
+        });
+      }
+
+      endGame('💣 폭탄을 베었습니다!');
+    }
+
+    function spawnWave() {
+      const count = 1 + Math.floor(Math.random() * Math.min(4, 1 + Math.floor(elapsed / 12)));
+      for (let i = 0; i < count; i++) {
+        const isBomb = elapsed > 4 && Math.random() < Math.min(0.26, 0.12 + elapsed * 0.002);
+        const type = FRUIT_TYPES[Math.floor(Math.random() * FRUIT_TYPES.length)];
+        const radius = isBomb ? 32 : type.radius;
+
+        const startX = 120 + Math.random() * (canvas.width - 240);
+        const startY = canvas.height + radius + 10;
+
+        // 화면 중앙 상단을 향해 포물선으로 솟구치도록 초기 속도 설정
+        const targetX = canvas.width * 0.25 + Math.random() * (canvas.width * 0.5);
+        const flightTime = 1.45 + Math.random() * 0.35;
+        const vx = (targetX - startX) / flightTime;
+        const vy = -(650 + Math.random() * 140);
+
+        items.push({
+          x: startX,
+          y: startY,
+          vx,
+          vy,
+          angle: Math.random() * Math.PI * 2,
+          vAngle: (Math.random() - 0.5) * 5,
+          radius,
+          isBomb,
+          type,
+          sliced: false
+        });
+      }
+    }
+
+    function registerMiss(x) {
+      if (!isRunning) return;
+      missed++;
+      if (missed <= 3) {
+        lifeMarks[missed - 1].classList.add('lost');
+      }
+
+      popups.push({
+        x: Math.max(40, Math.min(canvas.width - 40, x)),
+        y: canvas.height - 35,
+        text: 'MISS!',
+        color: '#ef4444',
+        size: 22,
+        t: 0,
+        duration: 0.8
+      });
+
+      if (missed >= 3) {
+        endGame('과일을 3번 놓쳤습니다!');
+      }
+    }
+
+    function startGame() {
+      isRunning = true;
+      score = 0;
+      missed = 0;
+      elapsed = 0;
+      spawnTimer = 0.5;
+      screenShake = 0;
+      flashAlpha = 0;
+
+      items = [];
+      halves = [];
+      particles = [];
+      stains = [];
+      popups = [];
+      bladeTrail = [];
+      currentSwipeHits = [];
+
+      scoreText.textContent = '0';
+      lifeMarks.forEach(m => m.classList.remove('lost'));
+      startOverlay.classList.add('hidden');
+      gameOverOverlay.classList.add('hidden');
+    }
+
+    function endGame(reason) {
+      isRunning = false;
+      gameOverTitle.textContent = reason;
+      finalScoreText.textContent = `최종 점수: ${score}점  |  최고 기록: ${bestScore}점`;
+      gameOverOverlay.classList.remove('hidden');
+    }
+
+    const GRAVITY = 760;
+
+    function update(dt) {
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 60);
+      if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.8);
+
+      // 칼날 궤적 수명 관리
+      const now = performance.now();
+      bladeTrail = bladeTrail.filter(pt => now - pt.t < 130);
+
+      if (currentSwipeHits.length > 0) {
+        swipeTimer -= dt;
+        if (swipeTimer <= 0) {
+          evaluateCombo();
+        }
+      }
+
+      if (isRunning) {
+        elapsed += dt;
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnWave();
+          spawnTimer = Math.max(0.85, 2.1 - elapsed * 0.022);
+        }
+      }
+
+      // 날아오르는 과일/폭탄 물리
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.x += it.vx * dt;
+        it.y += it.vy * dt;
+        it.vy += GRAVITY * dt;
+        it.angle += it.vAngle * dt;
+
+        if (it.vy > 0 && it.y > canvas.height + it.radius + 30) {
+          if (!it.isBomb && !it.sliced) {
+            registerMiss(it.x);
+          }
+          items.splice(i, 1);
+        }
+      }
+
+      // 잘린 반쪽 과일 물리
+      for (let i = halves.length - 1; i >= 0; i--) {
+        const h = halves[i];
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.vy += GRAVITY * dt;
+        h.angle += h.vAngle * dt;
+
+        if (h.y > canvas.height + 80) {
+          halves.splice(i, 1);
+        }
+      }
+
+      // 파티클 물리
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += GRAVITY * 0.45 * dt;
+        p.alpha -= p.decay * dt;
+        if (p.alpha <= 0) particles.splice(i, 1);
+      }
+
+      // 팝업 텍스트
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const pop = popups[i];
+        pop.t += dt;
+        pop.y -= 35 * dt;
+        if (pop.t >= pop.duration) popups.splice(i, 1);
+      }
+    }
+
+    function drawWoodBackground() {
+      ctx.fillStyle = '#2b180c';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 나무 판자 결 표현
+      const plankHeight = 75;
+      for (let y = 0; y < canvas.height; y += plankHeight) {
+        ctx.fillStyle = (y / plankHeight) % 2 === 0 ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.12)';
+        ctx.fillRect(0, y, canvas.width, plankHeight);
+
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+    }
+
+    function drawFruit(item) {
+      ctx.save();
+      ctx.translate(item.x, item.y);
+      ctx.rotate(item.angle);
+
+      if (item.isBomb) {
+        // 폭탄 본체
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(0, 0, item.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // 하이라이트 및 심지
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.arc(-9, -9, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, -item.radius);
+        ctx.quadraticCurveTo(10, -item.radius - 12, 16, -item.radius - 8);
+        ctx.stroke();
+
+        // 불꽃 스파크
+        ctx.fillStyle = Math.random() > 0.5 ? '#facc15' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(16, -item.radius - 8, 5 + Math.random() * 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 해골/위험 표시
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('✖', 0, 2);
+      } else {
+        const t = item.type;
+        // 겉껍질
+        ctx.fillStyle = t.outer;
+        ctx.beginPath();
+        ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 속살 단면
+        ctx.fillStyle = t.inner;
+        ctx.beginPath();
+        ctx.arc(0, 0, t.radius * 0.82, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 씨앗 디테일
+        ctx.fillStyle = t.seed;
+        for (let s = 0; s < 6; s++) {
+          const sa = (s / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(sa) * t.radius * 0.45, Math.sin(sa) * t.radius * 0.45, 3, 1.8, sa, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawHalf(h) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.angle);
+
+      const t = h.type;
+      const startA = h.dir === 1 ? 0 : Math.PI;
+      const endA = h.dir === 1 ? Math.PI : Math.PI * 2;
+
+      ctx.fillStyle = t.outer;
+      ctx.beginPath();
+      ctx.arc(0, 0, t.radius, startA, endA);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = t.inner;
+      ctx.beginPath();
+      ctx.arc(0, 0, t.radius * 0.82, startA, endA);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawBlade() {
+      if (bladeTrail.length < 2) return;
+
+      for (let i = 1; i < bladeTrail.length; i++) {
+        const p1 = bladeTrail[i - 1];
+        const p2 = bladeTrail[i];
+        const ratio = i / bladeTrail.length;
+
+        ctx.strokeStyle = `rgba(224, 242, 254, ${ratio * 0.9})`;
+        ctx.lineWidth = ratio * 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(56, 189, 248, ${ratio * 0.6})`;
+        ctx.lineWidth = ratio * 16;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+    }
+
+    function render() {
+      ctx.save();
+      if (screenShake > 0) {
+        const dx = (Math.random() - 0.5) * screenShake;
+        const dy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(dx, dy);
+      }
+
+      drawWoodBackground();
+
+      // 배경 과즙 얼룩
+      stains.forEach(s => {
+        ctx.fillStyle = s.color;
+        ctx.globalAlpha = s.alpha;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // 잘린 과일 조각
+      halves.forEach(drawHalf);
+
+      // 날아오르는 과일 & 폭탄
+      items.forEach(drawFruit);
+
+      // 파티클
+      particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // 칼날 궤적
+      drawBlade();
+
+      // 점수 및 콤보 팝업
+      popups.forEach(pop => {
+        const alpha = 1 - pop.t / pop.duration;
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.font = `900 ${pop.size}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000000';
+        ctx.fillText(pop.text, pop.x + 2, pop.y + 2);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+      });
+      ctx.globalAlpha = 1;
+
+      // 폭탄 섬광 효과
+      if (flashAlpha > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      ctx.restore();
+    }
+
+    let lastTime = 0;
+    function loop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    startBtn.onclick = startGame;
+    restartBtn.onclick = startGame;
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

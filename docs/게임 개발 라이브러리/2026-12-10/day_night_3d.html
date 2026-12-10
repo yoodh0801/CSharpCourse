@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D 삼각함수 기반 밤과 낮(Day/Night Cycle) 시뮬레이터</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .panel {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 310px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .phase-badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: #fbbf24;
+      font-weight: 700;
+    }
+    .clock-display {
+      background: rgba(2, 6, 23, 0.6);
+      border: 1px solid rgba(51, 65, 85, 0.8);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .time-big {
+      font-size: 28px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      color: #f8fafc;
+    }
+    .trig-info {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #94a3b8;
+      font-family: monospace;
+      line-height: 1.5;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .control-label span.val { color: #38bdf8; font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+      accent-color: #38bdf8;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      flex: 1;
+      padding: 9px 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.05s;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: #38bdf8; color: #0f172a; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-preset { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+    .btn-preset:hover { background: #334155; }
+
+    .guide-box {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+    .guide-box strong { color: #38bdf8; }
+  </style>
+</head>
+<body>
+
+  <canvas id="sceneCanvas"></canvas>
+
+  <div class="panel">
+    <div class="panel-title">
+      <span>🌅 3D 밤과 낮 컨트롤</span>
+      <span class="phase-badge" id="phaseBadge">정오 (낮)</span>
+    </div>
+
+    <div class="clock-display">
+      <div class="time-big" id="clockText">12:00</div>
+      <div class="trig-info" id="trigText">
+        θ = 90.0° | sin(θ) = 1.00 | cos(θ) = 0.00
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>⏰ 시간 조절 (0시 ~ 24시)</span>
+        <span class="val" id="hourVal">12.00 h</span>
+      </div>
+      <input type="range" id="timeSlider" min="0" max="24" step="0.02" value="12">
+    </div>
+
+    <div class="control-group">
+      <div class="control-label">
+        <span>⏩ 시간 흐름 속도</span>
+        <span class="val" id="speedVal">1.0x</span>
+      </div>
+      <input type="range" id="speedSlider" min="0" max="5" step="0.2" value="1">
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="playPauseBtn">⏸ 일시정지</button>
+      <button class="btn-preset" id="btnDawn">일출 (06시)</button>
+      <button class="btn-preset" id="btnNoon">정오 (12시)</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn-preset" id="btnDusk">일몰 (18시)</button>
+      <button class="btn-preset" id="btnNight">자정 (00시)</button>
+    </div>
+  </div>
+
+  <div class="guide-box">
+    <strong>삼각함수 조명 원리:</strong><br>
+    • 태양 위치: <code>X = R · cos(θ)</code>, <code>Y = R · sin(θ)</code><br>
+    • 태양 고도(<code>sin(θ)</code>)에 따라 광원 세기, 그림자 방향, 하늘색, 창문/가로등 발광이 실시간 보간됩니다.<br>
+    • 마우스 드래그: <strong>3D 카메라 시점 회전</strong>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const timeSlider = document.getElementById('timeSlider');
+    const speedSlider = document.getElementById('speedSlider');
+    const hourVal = document.getElementById('hourVal');
+    const speedVal = document.getElementById('speedVal');
+    const clockText = document.getElementById('clockText');
+    const trigText = document.getElementById('trigText');
+    const phaseBadge = document.getElementById('phaseBadge');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+
+    let currentHour = 12.0; // 0 ~ 24
+    let timeSpeed = 1.0;
+    let isPlaying = true;
+
+    // 3D 카메라 각도
+    let camYaw = 0.65;
+    let camPitch = 0.48;
+    let isDragging = false;
+    let lastMouse = { x: 0, y: 0 };
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // 마우스 카메라 회전
+    canvas.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      lastMouse = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastMouse.x;
+      const dy = e.clientY - lastMouse.y;
+      camYaw += dx * 0.006;
+      camPitch = Math.max(0.15, Math.min(1.15, camPitch + dy * 0.005));
+      lastMouse = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    // UI 이벤트
+    timeSlider.oninput = () => {
+      currentHour = parseFloat(timeSlider.value);
+      updateUI();
+    };
+    speedSlider.oninput = () => {
+      timeSpeed = parseFloat(speedSlider.value);
+      speedVal.textContent = timeSpeed.toFixed(1) + 'x';
+    };
+    playPauseBtn.onclick = () => {
+      isPlaying = !isPlaying;
+      playPauseBtn.textContent = isPlaying ? '⏸ 일시정지' : '▶ 재생';
+    };
+    document.getElementById('btnDawn').onclick = () => setHour(6.0);
+    document.getElementById('btnNoon').onclick = () => setHour(12.0);
+    document.getElementById('btnDusk').onclick = () => setHour(18.0);
+    document.getElementById('btnNight').onclick = () => setHour(0.0);
+
+    function setHour(h) {
+      currentHour = h;
+      timeSlider.value = h;
+      updateUI();
+    }
+
+    // 색상 선형 보간 유틸리티
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function lerpColor(c1, c2, t) {
+      t = clamp(t, 0, 1);
+      const r = Math.round(lerp(c1[0], c2[0], t));
+      const g = Math.round(lerp(c1[1], c2[1], t));
+      const b = Math.round(lerp(c1[2], c2[2], t));
+      return [r, g, b];
+    }
+    function rgbStr(c, alpha = 1) {
+      return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})`;
+    }
+
+    // 3D -> 2D 원근 투영 엔진
+    function project3D(x, y, z) {
+      // Y축(수직) 기준 Yaw 회전
+      const cosY = Math.cos(camYaw);
+      const sinY = Math.sin(camYaw);
+      const rx = x * cosY - z * sinY;
+      const rz = x * sinY + z * cosY;
+
+      // X축 기준 Pitch 회전
+      const cosP = Math.cos(camPitch);
+      const sinP = Math.sin(camPitch);
+      const ry = y * cosP - rz * sinP;
+      const finalZ = y * sinP + rz * cosP;
+
+      const fov = 680;
+      const camDist = 620;
+      const depth = camDist + finalZ;
+      const scale = fov / Math.max(80, depth);
+
+      return {
+        x: canvas.width / 2 + rx * scale,
+        y: canvas.height / 2 + 50 - ry * scale,
+        depth: depth,
+        scale: scale
+      };
+    }
+
+    // 3D 벡터 연산
+    function normalize(v) {
+      const len = Math.hypot(v[0], v[1], v[2]) || 1;
+      return [v[0] / len, v[1] / len, v[2] / len];
+    }
+    function dot(a, b) {
+      return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    // 3D 큐브(직육면체) 생성 헬퍼
+    function createBoxFaces(cx, cy, cz, w, h, d, baseColor, isWindowBuilding = false) {
+      const hw = w / 2, hh = h / 2, hd = d / 2;
+      const v = [
+        [cx - hw, cy - hh, cz - hd], // 0
+        [cx + hw, cy - hh, cz - hd], // 1
+        [cx + hw, cy + hh, cz - hd], // 2
+        [cx - hw, cy + hh, cz - hd], // 3
+        [cx - hw, cy - hh, cz + hd], // 4
+        [cx + hw, cy - hh, cz + hd], // 5
+        [cx + hw, cy + hh, cz + hd], // 6
+        [cx - hw, cy + hh, cz + hd]  // 7
+      ];
+
+      return [
+        { verts: [v[3], v[2], v[6], v[7]], normal: [0, 1, 0],  color: baseColor, side: 'top' },
+        { verts: [v[4], v[5], v[6], v[7]], normal: [0, 0, 1],  color: baseColor, side: 'front', win: isWindowBuilding },
+        { verts: [v[1], v[0], v[3], v[2]], normal: [0, 0, -1], color: baseColor, side: 'back',  win: isWindowBuilding },
+        { verts: [v[5], v[1], v[2], v[6]], normal: [1, 0, 0],  color: baseColor, side: 'right', win: isWindowBuilding },
+        { verts: [v[0], v[4], v[7], v[3]], normal: [-1, 0, 0], color: baseColor, side: 'left',  win: isWindowBuilding }
+      ];
+    }
+
+    // 월드 지형 및 오브젝트 구성
+    const worldObjects = [
+      // 중앙 타워
+      ...createBoxFaces(0, 65, 0, 56, 130, 56, [215, 222, 232], true),
+      // 타워 지붕 장식
+      ...createBoxFaces(0, 140, 0, 32, 20, 32, [180, 190, 205], false),
+      // 좌측 건물
+      ...createBoxFaces(-105, 42, -35, 64, 84, 54, [195, 204, 218], true),
+      // 우측 건물
+      ...createBoxFaces(100, 35, 45, 58, 70, 58, [205, 195, 185], true),
+      // 소형 주택
+      ...createBoxFaces(-80, 22, 95, 44, 44, 44, [225, 210, 190], true),
+      // 나무 기둥 1, 2
+      ...createBoxFaces(75, 15, -85, 10, 30, 10, [110, 75, 50], false),
+      ...createBoxFaces(75, 42, -85, 38, 32, 38, [65, 145, 75], false),
+      ...createBoxFaces(-35, 15, -110, 10, 30, 10, [110, 75, 50], false),
+      ...createBoxFaces(-35, 40, -110, 34, 28, 34, [55, 135, 70], false),
+      // 가로등 기둥
+      ...createBoxFaces(45, 22, 45, 4, 44, 4, [70, 80, 95], false),
+      ...createBoxFaces(-45, 22, 45, 4, 44, 4, [70, 80, 95], false)
+    ];
+
+    // 밤하늘 별 좌표 미리 생성
+    const stars = Array.from({ length: 95 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.65,
+      size: 0.8 + Math.random() * 1.6,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    function updateUI() {
+      const h = Math.floor(currentHour) % 24;
+      const m = Math.floor((currentHour - Math.floor(currentHour)) * 60);
+      clockText.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      hourVal.textContent = `${currentHour.toFixed(2)} h`;
+
+      // 시간(0~24)을 삼각함수 각도(라디안)로 변환: 6시=0 rad(일출), 12시=PI/2 rad(정오), 18시=PI rad(일몰), 24시=3PI/2 rad(자정)
+      const theta = ((currentHour - 6) / 24) * Math.PI * 2;
+      const deg = (((theta * 180) / Math.PI) % 360 + 360) % 360;
+      const sinVal = Math.sin(theta);
+      const cosVal = Math.cos(theta);
+
+      trigText.textContent = `θ = ${deg.toFixed(1)}° | sin(θ) = ${sinVal.toFixed(2)} | cos(θ) = ${cosVal.toFixed(2)}`;
+
+      if (sinVal > 0.35) {
+        phaseBadge.textContent = '☀️ 낮 (Day)';
+        phaseBadge.style.color = '#38bdf8';
+      } else if (sinVal > -0.15) {
+        phaseBadge.textContent = cosVal > 0 ? '🌅 일출 (Dawn)' : '🌇 노을 (Dusk)';
+        phaseBadge.style.color = '#fb923c';
+      } else {
+        phaseBadge.textContent = '🌙 밤 (Night)';
+        phaseBadge.style.color = '#a78bfa';
+      }
+    }
+
+    function render(timestamp) {
+      // 삼각함수 각도 계산 (6시가 0도)
+      const theta = ((currentHour - 6) / 24) * Math.PI * 2;
+      const sinTheta = Math.sin(theta); // 태양의 수직 고도 (-1 ~ +1)
+      const cosTheta = Math.cos(theta); // 태양의 동서 수평 위치 (-1 ~ +1)
+
+      // 1. 하늘 그라데이션 색상 계산 (삼각함수 값 기반 보간)
+      const dayTop    = [30, 115, 215];
+      const dayBot    = [135, 200, 245];
+      const sunsetTop = [45, 40, 95];
+      const sunsetBot = [245, 115, 65];
+      const nightTop  = [6, 10, 24];
+      const nightBot  = [18, 28, 52];
+
+      let skyTop, skyBot;
+      if (sinTheta >= 0) {
+        // 일출/일몰(0) <-> 한낮(1)
+        const t = Math.pow(sinTheta, 0.65);
+        skyTop = lerpColor(sunsetTop, dayTop, t);
+        skyBot = lerpColor(sunsetBot, dayBot, t);
+      } else {
+        // 일출/일몰(0) <-> 자정(-1)
+        const t = clamp(-sinTheta * 2.5, 0, 1);
+        skyTop = lerpColor(sunsetTop, nightTop, t);
+        skyBot = lerpColor(sunsetBot, nightBot, t);
+      }
+
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, rgbStr(skyTop));
+      grad.addColorStop(1, rgbStr(skyBot));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 2. 밤하늘 별 렌더링 (태양이 지평선 아래로 내려갈수록 선명해짐)
+      const starAlpha = clamp((-sinTheta - 0.05) * 1.4, 0, 0.95);
+      if (starAlpha > 0) {
+        stars.forEach(s => {
+          const twinkle = 0.65 + 0.35 * Math.sin(timestamp * 0.003 + s.phase);
+          ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha * twinkle})`;
+          ctx.beginPath();
+          ctx.arc(s.x * canvas.width, s.y * canvas.height, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 3. 태양 및 달 3D 궤도 위치 계산 (삼각함수 원운동)
+      const orbitRadius = 380;
+      const sunPos = [orbitRadius * cosTheta, orbitRadius * sinTheta, -80];
+      const moonPos = [-orbitRadius * cosTheta, -orbitRadius * sinTheta, -80];
+
+      // 태양 그리기
+      if (sinTheta > -0.2) {
+        const sp = project3D(sunPos[0], sunPos[1], sunPos[2]);
+        const sunColor = sinTheta < 0.25 ? [255, 130, 50] : [255, 245, 190];
+        const glow = ctx.createRadialGradient(sp.x, sp.y, 4, sp.x, sp.y, 65 * sp.scale);
+        glow.addColorStop(0, rgbStr(sunColor, 0.95));
+        glow.addColorStop(0.4, rgbStr(sunColor, 0.35));
+        glow.addColorStop(1, rgbStr(sunColor, 0));
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 65 * sp.scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 달 그리기
+      if (-sinTheta > -0.2) {
+        const mp = project3D(moonPos[0], moonPos[1], moonPos[2]);
+        const glow = ctx.createRadialGradient(mp.x, mp.y, 3, mp.x, mp.y, 45 * mp.scale);
+        glow.addColorStop(0, 'rgba(226, 232, 240, 0.95)');
+        glow.addColorStop(0.45, 'rgba(148, 163, 184, 0.25)');
+        glow.addColorStop(1, 'rgba(148, 163, 184, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 45 * mp.scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. 주 광원(Directional Light) 방향 및 세기 계산
+      const isDay = sinTheta >= 0;
+      const activeLightPos = isDay ? sunPos : moonPos;
+      const lightDir = normalize(activeLightPos);
+
+      // 환경광(Ambient)과 직사광(Diffuse) 세기
+      const dayFactor = clamp((sinTheta + 0.15) / 1.15, 0, 1);
+      const ambientIntensity = lerp(0.18, 0.52, dayFactor);
+      const diffuseIntensity = isDay ? clamp(sinTheta * 1.2, 0.1, 0.85) : clamp(-sinTheta * 0.35, 0.08, 0.28);
+      const lightTint = isDay
+        ? lerpColor([255, 145, 85], [255, 250, 235], clamp(sinTheta * 2, 0, 1))
+        : [120, 150, 220];
+
+      // 5. 3D 지면(Ground Plane) 렌더링
+      const groundSize = 240;
+      const groundCorners = [
+        project3D(-groundSize, 0, -groundSize),
+        project3D(groundSize, 0, -groundSize),
+        project3D(groundSize, 0, groundSize),
+        project3D(-groundSize, 0, groundSize)
+      ];
+
+      const groundBase = [75, 130, 75];
+      const groundLit = groundBase.map((c, idx) =>
+        Math.round(clamp(c * (ambientIntensity + diffuseIntensity * (lightTint[idx] / 255)), 0, 255))
+      );
+
+      ctx.fillStyle = rgbStr(groundLit);
+      ctx.beginPath();
+      groundCorners.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.fill();
+
+      // 지면 격자 선
+      ctx.strokeStyle = `rgba(255, 255, 255, ${lerp(0.04, 0.14, dayFactor)})`;
+      ctx.lineWidth = 1;
+      for (let g = -groundSize; g <= groundSize; g += 40) {
+        const p1 = project3D(g, 0, -groundSize);
+        const p2 = project3D(g, 0, groundSize);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+
+        const p3 = project3D(-groundSize, 0, g);
+        const p4 = project3D(groundSize, 0, g);
+        ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.stroke();
+      }
+
+      // 6. 동적 그림자 투영 (태양/달의 위치에 따라 반대 방향으로 그림자 길이 변화)
+      const shadowAlpha = isDay ? clamp(sinTheta * 0.48, 0.08, 0.45) : clamp(-sinTheta * 0.25, 0.05, 0.22);
+      const lightElev = Math.max(0.22, Math.abs(lightDir[1]));
+      const shadowScaleX = -lightDir[0] / lightElev;
+      const shadowScaleZ = -lightDir[2] / lightElev;
+
+      function projectShadow(vx, vy, vz) {
+        return project3D(vx + vy * shadowScaleX, 0.2, vz + vy * shadowScaleZ);
+      }
+
+      // 7. 모든 3D 폴리곤 면을 카메라 깊이(Painter's Algorithm) 순으로 정렬
+      const projectedFaces = worldObjects.map(face => {
+        const pts = face.verts.map(v => project3D(v[0], v[1], v[2]));
+        const avgDepth = pts.reduce((sum, p) => sum + p.depth, 0) / pts.length;
+        return { ...face, pts, avgDepth };
+      });
+
+      projectedFaces.sort((a, b) => b.avgDepth - a.avgDepth);
+
+      // 건물 바닥 그림자 먼저 그리기
+      ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha})`;
+      projectedFaces.forEach(face => {
+        if (face.side === 'top') {
+          const sPts = face.verts.map(v => projectShadow(v[0], v[1], v[2]));
+          ctx.beginPath();
+          sPts.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.closePath();
+          ctx.fill();
+        }
+      });
+
+      // 8. 3D 오브젝트 면(Face) 셰이딩 및 렌더링
+      const nightGlowFactor = clamp((-sinTheta + 0.05) * 2.5, 0, 1);
+
+      projectedFaces.forEach(face => {
+        // 법선 벡터와 광원 벡터의 내적(N · L)으로 명암 계산
+        const ndotl = Math.max(0, dot(face.normal, lightDir));
+        const totalLight = ambientIntensity + ndotl * diffuseIntensity;
+
+        const litColor = face.color.map((c, idx) =>
+          Math.round(clamp(c * totalLight * (lightTint[idx] / 255), 0, 255))
+        );
+
+        ctx.fillStyle = rgbStr(litColor);
+        ctx.strokeStyle = rgbStr(litColor.map(c => Math.max(0, c - 18)));
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        face.pts.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 밤이 되면 건물 벽면에 따뜻한 창문 불빛 점등
+        if (face.win && nightGlowFactor > 0.1) {
+          const v0 = face.verts[0], v1 = face.verts[1], v2 = face.verts[2], v3 = face.verts[3];
+          for (let row = 0.25; row <= 0.75; row += 0.25) {
+            for (let col = 0.25; col <= 0.75; col += 0.25) {
+              const wx = lerp(lerp(v0[0], v1[0], col), lerp(v3[0], v2[0], col), row);
+              const wy = lerp(lerp(v0[1], v1[1], col), lerp(v3[1], v2[1], row), row);
+              const wz = lerp(lerp(v0[2], v1[2], col), lerp(v3[2], v2[2], row), row);
+              const wp = project3D(wx, wy, wz);
+
+              ctx.fillStyle = `rgba(253, 224, 71, ${nightGlowFactor * 0.9})`;
+              ctx.beginPath();
+              ctx.arc(wp.x, wp.y, 2.5 * wp.scale, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      });
+
+      // 9. 가로등 전구 발광 (밤에만 점등)
+      [45, -45].forEach(lx => {
+        const lampPos = project3D(lx, 46, 45);
+        if (nightGlowFactor > 0.05) {
+          const lampGlow = ctx.createRadialGradient(lampPos.x, lampPos.y, 1, lampPos.x, lampPos.y, 38 * lampPos.scale);
+          lampGlow.addColorStop(0, `rgba(254, 240, 138, ${nightGlowFactor})`);
+          lampGlow.addColorStop(0.4, `rgba(250, 204, 21, ${nightGlowFactor * 0.4})`);
+          lampGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = lampGlow;
+          ctx.beginPath();
+          ctx.arc(lampPos.x, lampPos.y, 38 * lampPos.scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = nightGlowFactor > 0.2 ? '#fef08a' : '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(lampPos.x, lampPos.y, 3.5 * lampPos.scale, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    let lastTime = 0;
+    function loop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      if (isPlaying) {
+        currentHour = (currentHour + dt * timeSpeed * 0.8) % 24;
+        timeSlider.value = currentHour;
+        updateUI();
+      }
+
+      render(timestamp);
+      requestAnimationFrame(loop);
+    }
+
+    updateUI();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

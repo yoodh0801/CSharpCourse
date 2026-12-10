@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D 탑뷰 베지어 다중 미사일 슈터 (Bezier Multi-Missile)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .hud {
+      width: 960px;
+      max-width: 96vw;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-bottom: none;
+      border-radius: 12px 12px 0 0;
+    }
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .stats span.val { color: #38bdf8; font-variant-numeric: tabular-nums; }
+    .hp-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hp-bg {
+      width: 120px;
+      height: 12px;
+      background: #020617;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      background: #22c55e;
+      transition: width 0.15s, background-color 0.2s;
+    }
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .controls-bar label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .controls-bar input[type="range"] {
+      width: 75px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .controls-bar input[type="checkbox"] {
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .canvas-wrap {
+      position: relative;
+      width: 960px;
+      height: 600px;
+      max-width: 96vw;
+      border: 1px solid #1e293b;
+      border-radius: 0 0 12px 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #060911;
+      cursor: crosshair;
+    }
+    .tip {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid #1e293b;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+    .tip strong { color: #38bdf8; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 9, 17, 0.86);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      text-align: center;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h2 { font-size: 32px; color: #f87171; }
+    .overlay p { font-size: 15px; color: #cbd5e1; }
+    .btn-restart {
+      padding: 12px 28px;
+      font-size: 15px;
+      font-weight: 800;
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .btn-restart:hover { background: #7dd3fc; }
+    .btn-restart:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div class="stats">
+      <div class="hp-wrap">
+        <span>HP</span>
+        <div class="hp-bg"><div class="hp-fill" id="hpBar"></div></div>
+      </div>
+      <div>점수: <span class="val" id="scoreText">0</span></div>
+      <div>처치: <span class="val" id="killText">0</span></div>
+    </div>
+
+    <div class="controls-bar">
+      <label>
+        <span>🚀 동시 발사 수: <strong id="salvoVal" style="color:#38bdf8;">6</strong>발</span>
+        <input type="range" id="salvoSlider" min="2" max="12" value="6">
+      </label>
+      <label>
+        <input type="checkbox" id="guideToggle" checked>
+        <span>베지어 궤적 가이드</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="gameCanvas" width="960" height="600"></canvas>
+    <div class="tip">
+      <strong>WASD</strong>: 이동 &nbsp;|&nbsp; <strong>마우스 이동</strong>: 기체 조준 &nbsp;|&nbsp; <strong>좌클릭(홀드 가능)</strong>: 다중 베지어 미사일 일제 사격
+    </div>
+
+    <div class="overlay hidden" id="gameOverOverlay">
+      <h2>기체 파괴 (GAME OVER)</h2>
+      <p id="finalStatsText">최종 점수: 0점 | 처치 수: 0기</p>
+      <button class="btn-restart" id="restartBtn">다시 출격하기</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const hpBar = document.getElementById('hpBar');
+    const scoreText = document.getElementById('scoreText');
+    const killText = document.getElementById('killText');
+    const salvoSlider = document.getElementById('salvoSlider');
+    const salvoVal = document.getElementById('salvoVal');
+    const guideToggle = document.getElementById('guideToggle');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const finalStatsText = document.getElementById('finalStatsText');
+    const restartBtn = document.getElementById('restartBtn');
+
+    let salvoCount = 6;
+    let showGuide = true;
+
+    salvoSlider.oninput = () => {
+      salvoCount = parseInt(salvoSlider.value, 10);
+      salvoVal.textContent = salvoCount;
+    };
+    guideToggle.onchange = () => { showGuide = guideToggle.checked; };
+
+    // 입력 상태
+    const keys = {};
+    const mouse = { x: canvas.width / 2, y: canvas.height / 2, down: false };
+
+    window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 0) {
+        mouse.down = true;
+        if (!game.isOver) fireBezierSalvo(mouse.x, mouse.y);
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) mouse.down = false;
+    });
+
+    // 3차 베지어 곡선(Cubic Bezier) 좌표 계산: B(t)
+    function cubicBezier(p0, p1, p2, p3, t) {
+      const u = 1 - t;
+      const tt = t * t;
+      const uu = u * u;
+      const uuu = uu * u;
+      const ttt = tt * t;
+
+      return {
+        x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
+        y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y
+      };
+    }
+
+    // 3차 베지어 곡선 접선 벡터(진행 방향 각도 계산용): B'(t)
+    function cubicBezierTangent(p0, p1, p2, p3, t) {
+      const u = 1 - t;
+      const dx = 3 * u * u * (p1.x - p0.x) + 6 * u * t * (p2.x - p1.x) + 3 * t * t * (p3.x - p2.x);
+      const dy = 3 * u * u * (p1.y - p0.y) + 6 * u * t * (p2.y - p1.y) + 3 * t * t * (p3.y - p2.y);
+      return Math.atan2(dy, dx);
+    }
+
+    let game = {};
+    let player = {};
+    let missiles = [];
+    let enemies = [];
+    let explosions = [];
+    let particles = [];
+    let screenShake = 0;
+    let spawnTimer = 0;
+
+    function initGame() {
+      game = {
+        isOver: false,
+        score: 0,
+        kills: 0,
+        elapsed: 0,
+        fireCooldown: 0,
+        fireInterval: 0.42
+      };
+
+      player = {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        radius: 16,
+        speed: 235,
+        angle: 0,
+        hp: 100,
+        maxHp: 100,
+        invuln: 0,
+        recoil: 0
+      };
+
+      missiles = [];
+      enemies = [];
+      explosions = [];
+      particles = [];
+      screenShake = 0;
+      spawnTimer = 0.4;
+
+      gameOverOverlay.classList.add('hidden');
+      updateHUD();
+    }
+
+    function updateHUD() {
+      const ratio = Math.max(0, player.hp / player.maxHp);
+      hpBar.style.width = (ratio * 100) + '%';
+      if (ratio > 0.5) hpBar.style.backgroundColor = '#22c55e';
+      else if (ratio > 0.25) hpBar.style.backgroundColor = '#eab308';
+      else hpBar.style.backgroundColor = '#ef4444';
+
+      scoreText.textContent = game.score;
+      killText.textContent = game.kills;
+    }
+
+    // 다중 미사일 베지어 곡선 제어점 생성 및 일제 발사
+    function fireBezierSalvo(targetX, targetY) {
+      if (game.fireCooldown > 0) return;
+
+      const aimAngle = Math.atan2(targetY - player.y, targetX - player.x);
+      const perpAngle = aimAngle + Math.PI / 2;
+      const dist = Math.hypot(targetX - player.x, targetY - player.y);
+
+      const colors = ['#38bdf8', '#818cf8', '#f472b6', '#fbbf24', '#34d399', '#a78bfa'];
+
+      for (let i = 0; i < salvoCount; i++) {
+        // -1 ~ +1 사이의 대칭 스프레드 비율
+        const norm = salvoCount === 1 ? 0 : (i / (salvoCount - 1)) * 2 - 1;
+        // 좌우 양옆 미사일 포드에서 사출되도록 시작점(P0) 오프셋
+        const sideSign = norm >= 0 ? 1 : -1;
+        const podOffset = norm * 16;
+        const p0 = {
+          x: player.x - Math.cos(aimAngle) * 4 + Math.cos(perpAngle) * podOffset,
+          y: player.y - Math.sin(aimAngle) * 4 + Math.sin(perpAngle) * podOffset
+        };
+
+        // 제어점 1 (P1): 플레이어 양옆 바깥쪽으로 크게 퍼져 나가는 곡선 유도
+        const spread1 = norm * Math.max(120, dist * 0.55);
+        const forward1 = Math.min(140, dist * 0.25) - Math.abs(norm) * 35;
+        const p1 = {
+          x: player.x + Math.cos(aimAngle) * forward1 + Math.cos(perpAngle) * spread1,
+          y: player.y + Math.sin(aimAngle) * forward1 + Math.sin(perpAngle) * spread1
+        };
+
+        // 제어점 2 (P2): 목표 지점(마우스 포인터)을 향해 안쪽으로 휘어 들어가는 곡선 유도
+        const spread2 = norm * Math.max(75, dist * 0.32);
+        const forward2 = dist * 0.72;
+        const p2 = {
+          x: player.x + Math.cos(aimAngle) * forward2 + Math.cos(perpAngle) * spread2,
+          y: player.y + Math.sin(aimAngle) * forward2 + Math.sin(perpAngle) * spread2
+        };
+
+        // 도착점 (P3): 마우스 포인터 위치 주변 미세 탄착 분산
+        const scatterR = salvoCount > 1 ? 14 : 0;
+        const scatterA = (i / salvoCount) * Math.PI * 2 + Math.random() * 0.4;
+        const p3 = {
+          x: targetX + Math.cos(scatterA) * scatterR,
+          y: targetY + Math.sin(scatterA) * scatterR
+        };
+
+        // 미사일마다 미세한 시차(delay)와 비행 시간 부여
+        const flightTime = Math.max(0.38, Math.min(0.75, 0.32 + dist / 1150)) + Math.abs(norm) * 0.08;
+
+        missiles.push({
+          p0, p1, p2, p3,
+          x: p0.x,
+          y: p0.y,
+          angle: aimAngle,
+          t: 0,
+          delay: Math.abs(norm) * 0.06,
+          duration: flightTime,
+          trail: [{ x: p0.x, y: p0.y }],
+          color: colors[i % colors.length],
+          blastRadius: 56
+        });
+      }
+
+      player.recoil = 6;
+      game.fireCooldown = game.fireInterval;
+    }
+
+    function spawnEnemy() {
+      const margin = 35;
+      const side = Math.floor(Math.random() * 4);
+      let x, y;
+      if (side === 0) { x = Math.random() * canvas.width; y = -margin; }
+      else if (side === 1) { x = Math.random() * canvas.width; y = canvas.height + margin; }
+      else if (side === 2) { x = -margin; y = Math.random() * canvas.height; }
+      else { x = canvas.width + margin; y = Math.random() * canvas.height; }
+
+      const difficulty = 1 + game.elapsed * 0.03;
+      const isHeavy = Math.random() < 0.22;
+
+      enemies.push({
+        x, y,
+        radius: isHeavy ? 20 : 13,
+        speed: (isHeavy ? 55 : 92) * Math.min(1.8, 0.9 + difficulty * 0.1),
+        hp: isHeavy ? 4 : 2,
+        maxHp: isHeavy ? 4 : 2,
+        color: isHeavy ? '#a855f7' : '#ef4444',
+        hitFlash: 0,
+        angle: 0
+      });
+    }
+
+    function detonateMissile(x, y, radius, color) {
+      screenShake = Math.min(14, screenShake + 3.5);
+
+      explosions.push({
+        x, y,
+        maxRadius: radius,
+        color,
+        t: 0,
+        duration: 0.32
+      });
+
+      // 폭발 스파크 파티클
+      for (let i = 0; i < 12; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 70 + Math.random() * 210;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          radius: 2 + Math.random() * 3,
+          color: i % 2 === 0 ? color : '#fef08a',
+          alpha: 1,
+          decay: 2.2 + Math.random()
+        });
+      }
+
+      // 범위 내 적 데미지
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const d = Math.hypot(e.x - x, e.y - y);
+        if (d <= radius + e.radius) {
+          e.hp -= 1;
+          e.hitFlash = 0.12;
+          const pushA = Math.atan2(e.y - y, e.x - x);
+          e.x += Math.cos(pushA) * 14;
+          e.y += Math.sin(pushA) * 14;
+
+          if (e.hp <= 0) {
+            enemies.splice(i, 1);
+            game.kills += 1;
+            game.score += e.maxHp * 50;
+          }
+        }
+      }
+    }
+
+    function update(dt) {
+      if (game.isOver) return;
+
+      game.elapsed += dt;
+      if (game.fireCooldown > 0) game.fireCooldown -= dt;
+      if (player.invuln > 0) player.invuln -= dt;
+      if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 35);
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 45);
+
+      // 좌클릭 홀드 시 연속 일제 사격
+      if (mouse.down && game.fireCooldown <= 0) {
+        fireBezierSalvo(mouse.x, mouse.y);
+      }
+
+      // 1. WASD 플레이어 이동
+      let mx = 0, my = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        player.x += (mx / len) * player.speed * dt;
+        player.y += (my / len) * player.speed * dt;
+        player.x = Math.max(player.radius + 6, Math.min(canvas.width - player.radius - 6, player.x));
+        player.y = Math.max(player.radius + 6, Math.min(canvas.height - player.radius - 6, player.y));
+      }
+
+      // 2. 플레이어가 항상 마우스 포지션 방향을 바라보도록 회전 각도 갱신
+      player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+      // 3. 적 스폰
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnEnemy();
+        spawnTimer = Math.max(0.35, 1.3 - game.elapsed * 0.015);
+      }
+
+      // 4. 베지어 미사일 비행 업데이트
+      for (let i = missiles.length - 1; i >= 0; i--) {
+        const m = missiles[i];
+        if (m.delay > 0) {
+          m.delay -= dt;
+          continue;
+        }
+
+        m.t += dt / m.duration;
+        const clampedT = Math.min(1, m.t);
+
+        // 가속감 연출을 위한 이징(Ease-in-out / Ease-in)
+        const easedT = clampedT * clampedT * (3 - 2 * clampedT);
+
+        const pos = cubicBezier(m.p0, m.p1, m.p2, m.p3, easedT);
+        m.x = pos.x;
+        m.y = pos.y;
+        m.angle = cubicBezierTangent(m.p0, m.p1, m.p2, m.p3, easedT);
+
+        m.trail.push({ x: m.x, y: m.y });
+        if (m.trail.length > 16) m.trail.shift();
+
+        // 추진기 연기 파티클
+        if (Math.random() < 0.65) {
+          particles.push({
+            x: m.x - Math.cos(m.angle) * 8,
+            y: m.y - Math.sin(m.angle) * 8,
+            vx: (Math.random() - 0.5) * 25,
+            vy: (Math.random() - 0.5) * 25,
+            radius: 2 + Math.random() * 2,
+            color: m.color,
+            alpha: 0.75,
+            decay: 2.8
+          });
+        }
+
+        // 목표 지점 도달 시 폭발
+        if (m.t >= 1) {
+          detonateMissile(m.p3.x, m.p3.y, m.blastRadius, m.color);
+          missiles.splice(i, 1);
+        }
+      }
+
+      // 5. 적 이동 및 플레이어 충돌
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        if (e.hitFlash > 0) e.hitFlash -= dt;
+
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        const dist = Math.hypot(dx, dy);
+        e.angle = Math.atan2(dy, dx);
+
+        if (dist > 0) {
+          e.x += (dx / dist) * e.speed * dt;
+          e.y += (dy / dist) * e.speed * dt;
+        }
+
+        // 적 간 밀어내기
+        for (let j = i + 1; j < enemies.length; j++) {
+          const e2 = enemies[j];
+          const sx = e.x - e2.x;
+          const sy = e.y - e2.y;
+          const sd = Math.hypot(sx, sy);
+          const minD = e.radius + e2.radius;
+          if (sd > 0 && sd < minD) {
+            const push = (minD - sd) * 0.5;
+            e.x += (sx / sd) * push;
+            e.y += (sy / sd) * push;
+            e2.x -= (sx / sd) * push;
+            e2.y -= (sy / sd) * push;
+          }
+        }
+
+        // 플레이어 피격
+        if (dist < player.radius + e.radius && player.invuln <= 0) {
+          player.hp -= 20;
+          player.invuln = 0.65;
+          screenShake = 10;
+
+          if (player.hp <= 0) {
+            player.hp = 0;
+            game.isOver = true;
+            finalStatsText.textContent = `최종 점수: ${game.score}점  |  처치 수: ${game.kills}기`;
+            gameOverOverlay.classList.remove('hidden');
+          }
+        }
+      }
+
+      // 6. 폭발 & 파티클 업데이트
+      for (let i = explosions.length - 1; i >= 0; i--) {
+        explosions[i].t += dt;
+        if (explosions[i].t >= explosions[i].duration) explosions.splice(i, 1);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.alpha -= p.decay * dt;
+        if (p.alpha <= 0) particles.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function drawGrid() {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1;
+      const step = 48;
+      for (let x = 0; x <= canvas.width; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y <= canvas.height; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+    }
+
+    // 마우스 위치까지 예상 베지어 곡선 가이드 표시
+    function drawBezierPreview() {
+      if (!showGuide || game.isOver) return;
+
+      const aimAngle = player.angle;
+      const perpAngle = aimAngle + Math.PI / 2;
+      const dist = Math.hypot(mouse.x - player.x, mouse.y - player.y);
+
+      ctx.save();
+      ctx.setLineDash([4, 6]);
+      ctx.lineWidth = 1.2;
+
+      for (let i = 0; i < salvoCount; i++) {
+        const norm = salvoCount === 1 ? 0 : (i / (salvoCount - 1)) * 2 - 1;
+        const podOffset = norm * 16;
+        const p0 = {
+          x: player.x - Math.cos(aimAngle) * 4 + Math.cos(perpAngle) * podOffset,
+          y: player.y - Math.sin(aimAngle) * 4 + Math.sin(perpAngle) * podOffset
+        };
+        const spread1 = norm * Math.max(120, dist * 0.55);
+        const forward1 = Math.min(140, dist * 0.25) - Math.abs(norm) * 35;
+        const p1 = {
+          x: player.x + Math.cos(aimAngle) * forward1 + Math.cos(perpAngle) * spread1,
+          y: player.y + Math.sin(aimAngle) * forward1 + Math.sin(perpAngle) * spread1
+        };
+        const spread2 = norm * Math.max(75, dist * 0.32);
+        const forward2 = dist * 0.72;
+        const p2 = {
+          x: player.x + Math.cos(aimAngle) * forward2 + Math.cos(perpAngle) * spread2,
+          y: player.y + Math.sin(aimAngle) * forward2 + Math.sin(perpAngle) * spread2
+        };
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, mouse.x, mouse.y);
+        ctx.stroke();
+      }
+
+      // 마우스 목표 지점 락온 서클
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(mouse.x, mouse.y, 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPlayer() {
+      if (player.invuln > 0 && Math.floor(player.invuln * 18) % 2 === 0) return;
+
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.angle);
+
+      // 발사 반동 오프셋
+      ctx.translate(-player.recoil, 0);
+
+      // 좌우 다중 미사일 포드(런처 날개)
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-10, -22, 16, 44);
+      ctx.strokeRect(-10, -22, 16, 44);
+
+      // 포드 발사구 강조
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(4, -20, 4, 6);
+      ctx.fillRect(4, 14, 4, 6);
+
+      // 기체 본체 (마우스 방향을 향하는 삼각 기체)
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(22, 0);
+      ctx.lineTo(-14, -13);
+      ctx.lineTo(-8, 0);
+      ctx.lineTo(-14, 13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 조종석 코어
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(2, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawMissiles() {
+      missiles.forEach(m => {
+        if (m.delay > 0) return;
+
+        // 비행 꼬리 궤적
+        if (m.trail.length > 1) {
+          for (let i = 1; i < m.trail.length; i++) {
+            const p1 = m.trail[i - 1];
+            const p2 = m.trail[i];
+            const ratio = i / m.trail.length;
+            ctx.strokeStyle = m.color;
+            ctx.globalAlpha = ratio * 0.65;
+            ctx.lineWidth = ratio * 4;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // 미사일 탄두
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.rotate(m.angle);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(9, 0);
+        ctx.lineTo(-6, -4);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-6, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = m.color;
+        ctx.beginPath();
+        ctx.arc(-5, 0, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      });
+    }
+
+    function drawEnemies() {
+      enemies.forEach(e => {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(e.angle);
+
+        ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 진행 방향 눈/코어
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(e.radius * 0.45, 0, e.radius * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      });
+    }
+
+    function drawExplosionsAndParticles() {
+      explosions.forEach(ex => {
+        const p = ex.t / ex.duration;
+        const r = ex.maxRadius * (0.25 + 0.75 * Math.sin(p * Math.PI * 0.5));
+        const alpha = 1 - p;
+
+        ctx.globalAlpha = alpha * 0.38;
+        ctx.fillStyle = ex.color;
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      });
+
+      particles.forEach(pt => {
+        ctx.globalAlpha = Math.max(0, pt.alpha);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function render() {
+      ctx.save();
+      if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawGrid();
+      drawBezierPreview();
+      drawExplosionsAndParticles();
+      drawEnemies();
+      drawMissiles();
+      drawPlayer();
+
+      ctx.restore();
+    }
+
+    let lastTime = 0;
+    function loop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    restartBtn.onclick = initGame;
+    initGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

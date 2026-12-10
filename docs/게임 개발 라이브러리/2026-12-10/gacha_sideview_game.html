@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D 사이드뷰 가챠 뽑기 시뮬레이터 (확률 커스텀 & 천장/보정 시스템)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 18px;
+    }
+    .app-container {
+      width: 1200px;
+      max-width: 100%;
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 18px;
+    }
+    .stage-column {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      height: 460px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+    }
+    canvas#sideCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .top-hud {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      backdrop-filter: blur(6px);
+    }
+    .hud-pill strong { color: #38bdf8; }
+    .action-bar {
+      display: flex;
+      gap: 12px;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.06s, filter 0.15s;
+    }
+    button:active { transform: scale(0.97); }
+    button:hover { filter: brightness(1.08); }
+    .btn-pull-1 {
+      flex: 1;
+      padding: 15px;
+      font-size: 16px;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #082f49;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
+    }
+    .btn-pull-10 {
+      flex: 1.3;
+      padding: 15px;
+      font-size: 16px;
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      color: #451a03;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+    }
+    .btn-reset {
+      padding: 15px 18px;
+      font-size: 13px;
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+    }
+
+    .history-box {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px;
+      height: 165px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .history-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .item-chip {
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid transparent;
+    }
+
+    /* 우측 확률 & 보정 컨트롤 패널 */
+    .control-panel {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+    }
+    .panel-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #38bdf8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sum-badge {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .rate-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      background: #080d1a;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #1e293b;
+    }
+    .rate-row {
+      display: grid;
+      grid-template-columns: 95px 1fr 78px 65px;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .tier-label {
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .tier-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    input[type="number"] {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: right;
+    }
+    .eff-rate {
+      text-align: right;
+      font-family: monospace;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .pity-box {
+      background: #080d1a;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pity-box label.sec-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fbbf24;
+    }
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pity-desc {
+      font-size: 11.5px;
+      color: #94a3b8;
+      line-height: 1.5;
+      background: #0f172a;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border-left: 3px solid #fbbf24;
+    }
+    .pity-params {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .pity-params input[type="number"] {
+      width: 72px;
+    }
+    .stats-summary {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+    .stat-card {
+      background: #080d1a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 6px 4px;
+    }
+    .stat-card .t-name { font-size: 10px; font-weight: 800; }
+    .stat-card .t-cnt { font-size: 14px; font-weight: 900; margin-top: 2px; }
+    .small-btn-row {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-mini {
+      flex: 1;
+      padding: 7px;
+      font-size: 11px;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- 좌측: 2D 사이드뷰 연출 & 실행 영역 -->
+    <div class="stage-column">
+      <div class="canvas-box">
+        <canvas id="sideCanvas" width="700" height="460"></canvas>
+
+        <div class="top-hud">
+          <div class="hud-pill">총 뽑기 횟수: <strong id="totalPullsText">0</strong>회</div>
+          <div class="hud-pill">최고등급 미획득 스택(Pity): <strong id="pityStackText">0</strong>회</div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn-pull-1" id="pull1Btn">🔮 1회 소환 (Space)</button>
+        <button class="btn-pull-10" id="pull10Btn">✨ 10회 연속 소환 (Enter)</button>
+        <button class="btn-reset" id="resetStatsBtn">기록 초기화</button>
+      </div>
+
+      <div class="history-box">
+        <div class="history-header">
+          <span>📜 최근 소환 결과 내역</span>
+          <span id="lastResultText">소환 버튼을 눌러 시작하세요!</span>
+        </div>
+        <div class="history-grid" id="historyGrid"></div>
+      </div>
+    </div>
+
+    <!-- 우측: 확률 커스텀 & 보정 알고리즘 선택 패널 -->
+    <div class="control-panel">
+      <div class="panel-title">
+        <span>⚙️ 등급 확률 & 보정 설정 패널</span>
+        <span class="sum-badge" id="sumBadge">가중치 합: 99.6%</span>
+      </div>
+
+      <!-- 5개 등급 확률 슬라이더 및 숫자 입력 -->
+      <div class="rate-list" id="rateList"></div>
+
+      <div class="small-btn-row">
+        <button class="btn-mini" id="restoreDefaultRatesBtn">기본 확률 복원 (90 / 8 / 1 / 0.5 / 0.1)</button>
+      </div>
+
+      <!-- 보정 확률 방식 선택 설정 -->
+      <div class="pity-box">
+        <label class="sec-label" for="pityModeSelect">🎲 보정 확률 방식 (Pity / RNG 보정 알고리즘)</label>
+        <select id="pityModeSelect">
+          <option value="none">1. 순수 독립 시행 (보정 없음 - Pure RNG)</option>
+          <option value="hard_pity">2. 확정 천장 (Hard Pity - N회째 100% 보장)</option>
+          <option value="soft_pity" selected>3. 점진적 소프트 천장 (Soft Pity - N회 이후 확률 급상승)</option>
+          <option value="prd">4. 의사 난수 분포 (PRD - 실패 시 확률 누적, 성공 시 초기화)</option>
+          <option value="spark">5. 마일리지 교환 (Spark - N회 누적 시 선택/보너스 지급)</option>
+        </select>
+
+        <div class="pity-params" id="pityParamsRow">
+          <span id="pityParamLabel">소프트 천장 시작 회차:</span>
+          <input type="number" id="pityThresholdInput" min="5" max="500" value="50">
+          <span id="pityCurrentProbText" style="margin-left:auto; color:#38bdf8; font-weight:700;">현재 신화 확률: 0.10%</span>
+        </div>
+
+        <div class="pity-desc" id="pityDescText">
+          설정된 회차(50회)까지는 기본 확률을 유지하다가, 이후 매 뽑기마다 최고 등급(신화) 확률이 가파르게 상승하여 80회 이내에 확정 도달합니다.
+        </div>
+      </div>
+
+      <!-- 등급별 누적 획득 통계 -->
+      <div class="stats-summary" id="statsSummary"></div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('sideCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // 5단계 등급 정의 (90%, 8%, 1%, 0.5%, 0.1%)
+    const TIERS = [
+      { id: 0, name: '일반 (C)',   defaultRate: 90.0, color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.15)', beam: '#cbd5e1', items: ['낡은 나무검', '가죽 장화', '수련용 방패', '회복 물약'] },
+      { id: 1, name: '고급 (R)',   defaultRate: 8.0,  color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.15)',  beam: '#38bdf8', items: ['강철 롱소드', '마법사의 로브', '사냥꾼의 활', '은빛 반지'] },
+      { id: 2, name: '희귀 (SR)',  defaultRate: 1.0,  color: '#a855f7', bg: 'rgba(168, 85, 247, 0.18)',  beam: '#c084fc', items: ['폭풍의 대검', '아크메이지 지팡이', '그림자 단검', '용비늘 갑옷'] },
+      { id: 3, name: '전설 (SSR)', defaultRate: 0.5,  color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.2)',   beam: '#fde047', items: ['태양신의 성검', '불사조의 날개', '시간의 모래시계'] },
+      { id: 4, name: '신화 (UR)',  defaultRate: 0.1,  color: '#f43f5e', bg: 'rgba(244, 63, 94, 0.25)',   beam: '#fb7185', items: ['차원을 가르는 창', '창세의 왕관', '영원한 별의 심장'] }
+    ];
+
+    let rates = TIERS.map(t => t.defaultRate);
+    let counts = [0, 0, 0, 0, 0];
+    let totalPulls = 0;
+    let pityStack = 0;     // 최고 등급(신화 UR) 미획득 연속 횟수
+    let prdFailStreak = 0; // PRD(의사 난수) 실패 누적 횟수
+    let sparkPoints = 0;   // 마일리지 포인트
+
+    // UI DOM 참조
+    const rateListEl = document.getElementById('rateList');
+    const sumBadge = document.getElementById('sumBadge');
+    const pityModeSelect = document.getElementById('pityModeSelect');
+    const pityThresholdInput = document.getElementById('pityThresholdInput');
+    const pityParamLabel = document.getElementById('pityParamLabel');
+    const pityCurrentProbText = document.getElementById('pityCurrentProbText');
+    const pityDescText = document.getElementById('pityDescText');
+    const statsSummaryEl = document.getElementById('statsSummary');
+    const historyGridEl = document.getElementById('historyGrid');
+    const totalPullsText = document.getElementById('totalPullsText');
+    const pityStackText = document.getElementById('pityStackText');
+    const lastResultText = document.getElementById('lastResultText');
+
+    // 확률 조절 패널 동적 생성
+    const sliderEls = [];
+    const numberEls = [];
+    const effRateEls = [];
+
+    TIERS.forEach((tier, idx) => {
+      const row = document.createElement('div');
+      row.className = 'rate-row';
+
+      const label = document.createElement('div');
+      label.className = 'tier-label';
+      label.style.color = tier.color;
+      label.innerHTML = `<span class="tier-dot" style="background:${tier.color}"></span>${tier.name}`;
+
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '0';
+      slider.max = '100';
+      slider.step = '0.1';
+      slider.value = tier.defaultRate;
+
+      const numInput = document.createElement('input');
+      numInput.type = 'number';
+      numInput.min = '0';
+      numInput.max = '100';
+      numInput.step = '0.05';
+      numInput.value = tier.defaultRate;
+
+      const effSpan = document.createElement('div');
+      effSpan.className = 'eff-rate';
+      effSpan.textContent = `${tier.defaultRate.toFixed(2)}%`;
+
+      slider.oninput = () => {
+        rates[idx] = parseFloat(slider.value) || 0;
+        numInput.value = rates[idx];
+        refreshRatePanel();
+      };
+      numInput.oninput = () => {
+        rates[idx] = Math.max(0, parseFloat(numInput.value) || 0);
+        slider.value = Math.min(100, rates[idx]);
+        refreshRatePanel();
+      };
+
+      sliderEls.push(slider);
+      numberEls.push(numInput);
+      effRateEls.push(effSpan);
+
+      row.appendChild(label);
+      row.appendChild(slider);
+      row.appendChild(numInput);
+      row.appendChild(effSpan);
+      rateListEl.appendChild(row);
+    });
+
+    // 누적 통계 카드 초기화
+    const statCountEls = [];
+    TIERS.forEach((tier) => {
+      const card = document.createElement('div');
+      card.className = 'stat-card';
+      card.innerHTML = `<div class="t-name" style="color:${tier.color}">${tier.name.split(' ')[0]}</div><div class="t-cnt" style="color:${tier.color}">0</div>`;
+      statCountEls.push(card.querySelector('.t-cnt'));
+      statsSummaryEl.appendChild(card);
+    });
+
+    // 정규화된 기본 확률 계산 (입력 합계가 100이 아니더라도 비율대로 정규화)
+    function getNormalizedBaseRates() {
+      const sum = rates.reduce((a, b) => a + b, 0);
+      if (sum <= 0) return [1, 0, 0, 0, 0];
+      return rates.map(r => r / sum);
+    }
+
+    // 현재 보정 방식에 따른 실제 적용 확률 배열 반환
+    function getEffectiveProbabilities() {
+      const base = getNormalizedBaseRates();
+      const mode = pityModeSelect.value;
+      const threshold = Math.max(1, parseInt(pityThresholdInput.value, 10) || 50);
+
+      let urProb = base[4];
+
+      if (mode === 'hard_pity') {
+        if (pityStack + 1 >= threshold) {
+          urProb = 1.0;
+        }
+      } else if (mode === 'soft_pity') {
+        if (pityStack + 1 >= threshold) {
+          const over = (pityStack + 1) - threshold + 1;
+          // threshold 이후 매 회차마다 +4.5%씩 급격히 상승
+          urProb = Math.min(1.0, base[4] + over * 0.045);
+        }
+      } else if (mode === 'prd') {
+        // 의사 난수(PRD): 기본 확률의 약 1/3 수준인 C 상수에서 시작해 실패마다 C만큼 선형 증가
+        const cConstant = Math.max(0.0002, base[4] * 0.35);
+        urProb = Math.min(1.0, cConstant * (prdFailStreak + 1));
+      }
+
+      // UR 확률이 보정되어 증가한 만큼 하위 등급 비율 재분배
+      const otherBaseSum = base[0] + base[1] + base[2] + base[3];
+      if (urProb >= 1.0 || otherBaseSum <= 0) {
+        return [0, 0, 0, 0, 1];
+      }
+      const remain = 1.0 - urProb;
+      return [
+        (base[0] / otherBaseSum) * remain,
+        (base[1] / otherBaseSum) * remain,
+        (base[2] / otherBaseSum) * remain,
+        (base[3] / otherBaseSum) * remain,
+        urProb
+      ];
+    }
+
+    function refreshRatePanel() {
+      const rawSum = rates.reduce((a, b) => a + b, 0);
+      sumBadge.textContent = `가중치 합: ${rawSum.toFixed(1)}%`;
+      if (Math.abs(rawSum - 100) < 0.05) {
+        sumBadge.style.color = '#4ade80';
+        sumBadge.style.borderColor = 'rgba(34, 197, 94, 0.4)';
+      } else {
+        sumBadge.style.color = '#fbbf24';
+        sumBadge.style.borderColor = 'rgba(251, 191, 36, 0.4)';
+      }
+
+      const eff = getEffectiveProbabilities();
+      eff.forEach((p, idx) => {
+        effRateEls[idx].textContent = `${(p * 100).toFixed(2)}%`;
+      });
+
+      pityCurrentProbText.textContent = `현재 신화 확률: ${(eff[4] * 100).toFixed(2)}%`;
+      totalPullsText.textContent = totalPulls;
+      pityStackText.textContent = pityStack;
+    }
+
+    pityModeSelect.onchange = () => {
+      const mode = pityModeSelect.value;
+      const threshold = pityThresholdInput.value;
+
+      if (mode === 'none') {
+        pityParamLabel.textContent = '보정 기준 회차 (미사용):';
+        pityDescText.textContent = '모든 뽑기가 이전 결과와 무관한 순수 독립 시행(Pure RNG)으로 작동합니다.';
+      } else if (mode === 'hard_pity') {
+        pityParamLabel.textContent = '확정 천장 도달 회차:';
+        pityDescText.textContent = `연속으로 신화(UR) 등급을 얻지 못하면 정확히 ${threshold}회째 소환에서 100% 확률로 신화 등급이 확정 출현합니다.`;
+      } else if (mode === 'soft_pity') {
+        pityParamLabel.textContent = '소프트 천장 시작 회차:';
+        pityDescText.textContent = `${threshold}회까지는 기본 확률을 유지하다가, 이후 매 소환마다 신화 확률이 +4.5%씩 급격히 상승합니다.`;
+      } else if (mode === 'prd') {
+        pityParamLabel.textContent = '기준 주기 참고값:';
+        pityDescText.textContent = '의사 난수 분포(PRD): 초기 확률을 낮게 시작하는 대신 실패할 때마다 확률이 누적 증가하여 극단적인 운 편차(연속 꽝)를 줄입니다.';
+      } else if (mode === 'spark') {
+        pityParamLabel.textContent = '천장 마일리지 목표:';
+        pityDescText.textContent = `소환할 때마다 1 마일리지가 쌓이며, ${threshold} 마일리지 도달 시 즉시 보너스 신화(UR) 상자가 자동 지급됩니다.`;
+      }
+      refreshRatePanel();
+    };
+
+    pityThresholdInput.oninput = () => {
+      pityModeSelect.onchange();
+    };
+
+    document.getElementById('restoreDefaultRatesBtn').onclick = () => {
+      TIERS.forEach((t, idx) => {
+        rates[idx] = t.defaultRate;
+        sliderEls[idx].value = t.defaultRate;
+        numberEls[idx].value = t.defaultRate;
+      });
+      refreshRatePanel();
+    };
+
+    // 2D 사이드뷰 월드 오브젝트 & 애니메이션 상태
+    const hero = {
+      x: 150,
+      y: 365,
+      bobPhase: 0,
+      staffGlow: 0,
+      castAnim: 0
+    };
+
+    const altar = {
+      x: 490,
+      y: 365,
+      crystalY: 280,
+      ringAngle: 0
+    };
+
+    let activeDrops = [];     // 하늘에서 떨어지는 소환 캡슐/광선
+    let particles = [];       // 불꽃 및 마법 파티클
+    let revealedCards = [];   // 제단 위에 펼쳐지는 결과 카드 배너
+    let screenFlash = { alpha: 0, color: '#ffffff' };
+    let screenShake = 0;
+
+    // 1회 뽑기 로직 실행
+    function executeSinglePull(delayIndex = 0) {
+      const probs = getEffectiveProbabilities();
+      const roll = Math.random();
+      let acc = 0;
+      let chosenTier = 0;
+
+      for (let i = 0; i < probs.length; i++) {
+        acc += probs[i];
+        if (roll <= acc) {
+          chosenTier = i;
+          break;
+        }
+      }
+
+      totalPulls++;
+      sparkPoints++;
+
+      // 천장 및 보정 스택 업데이트
+      if (chosenTier === 4) {
+        pityStack = 0;
+        prdFailStreak = 0;
+      } else {
+        pityStack++;
+        prdFailStreak++;
+      }
+
+      // 마일리지(Spark) 시스템 체크
+      const mode = pityModeSelect.value;
+      const threshold = Math.max(1, parseInt(pityThresholdInput.value, 10) || 50);
+      let isSparkBonus = false;
+      if (mode === 'spark' && sparkPoints >= threshold) {
+        sparkPoints = 0;
+        chosenTier = 4;
+        pityStack = 0;
+        isSparkBonus = true;
+      }
+
+      counts[chosenTier]++;
+      statCountEls[chosenTier].textContent = counts[chosenTier];
+
+      const tierObj = TIERS[chosenTier];
+      const itemName = tierObj.items[Math.floor(Math.random() * tierObj.items.length)];
+
+      // 사이드뷰 하늘에서 떨어지는 별똥별/소환 캡슐 생성
+      const spreadX = (delayIndex - 4.5) * 26;
+      const targetX = delayIndex === 0 ? altar.x : altar.x + spreadX;
+
+      activeDrops.push({
+        startX: targetX - 110,
+        startY: -40,
+        x: targetX - 110,
+        y: -40,
+        targetX: targetX,
+        targetY: 345,
+        delay: delayIndex * 0.07,
+        progress: 0,
+        tier: tierObj,
+        itemName: isSparkBonus ? `[마일리지 보상] ${itemName}` : itemName,
+        landed: false
+      });
+
+      hero.castAnim = 0.45;
+      addHistoryChip(tierObj, isSparkBonus ? `★${itemName}` : itemName);
+      refreshRatePanel();
+    }
+
+    function addHistoryChip(tier, itemName) {
+      const chip = document.createElement('div');
+      chip.className = 'item-chip';
+      chip.style.color = tier.color;
+      chip.style.backgroundColor = tier.bg;
+      chip.style.borderColor = tier.color;
+      chip.textContent = `[${tier.name.split(' ')[0]}] ${itemName}`;
+
+      historyGridEl.prepend(chip);
+      if (historyGridEl.children.length > 45) {
+        historyGridEl.removeChild(historyGridEl.lastChild);
+      }
+      lastResultText.innerHTML = `최근 획득: <strong style="color:${tier.color}">[${tier.name}] ${itemName}</strong>`;
+    }
+
+    document.getElementById('pull1Btn').onclick = () => {
+      revealedCards = [];
+      executeSinglePull(0);
+    };
+
+    document.getElementById('pull10Btn').onclick = () => {
+      revealedCards = [];
+      for (let i = 0; i < 10; i++) {
+        executeSinglePull(i);
+      }
+    };
+
+    document.getElementById('resetStatsBtn').onclick = () => {
+      counts = [0, 0, 0, 0, 0];
+      totalPulls = 0;
+      pityStack = 0;
+      prdFailStreak = 0;
+      sparkPoints = 0;
+      statCountEls.forEach(el => el.textContent = '0');
+      historyGridEl.innerHTML = '';
+      revealedCards = [];
+      lastResultText.textContent = '통계가 초기화되었습니다.';
+      refreshRatePanel();
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        revealedCards = [];
+        executeSinglePull(0);
+      } else if (e.code === 'Enter') {
+        e.preventDefault();
+        revealedCards = [];
+        for (let i = 0; i < 10; i++) executeSinglePull(i);
+      }
+    });
+
+    function spawnBurstParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = -Math.PI * Math.random();
+        const speed = 70 + Math.random() * 260;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 80,
+          vy: Math.sin(angle) * speed - 40,
+          radius: 2.5 + Math.random() * 4,
+          color,
+          alpha: 1,
+          decay: 1.2 + Math.random() * 0.8
+        });
+      }
+    }
+
+    function update(dt) {
+      hero.bobPhase += dt * 3.2;
+      altar.ringAngle += dt * 1.4;
+      if (hero.castAnim > 0) hero.castAnim = Math.max(0, hero.castAnim - dt);
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 40);
+      if (screenFlash.alpha > 0) screenFlash.alpha = Math.max(0, screenFlash.alpha - dt * 2.2);
+
+      // 낙하하는 소환 유성 업데이트
+      for (let i = activeDrops.length - 1; i >= 0; i--) {
+        const d = activeDrops[i];
+        if (d.delay > 0) {
+          d.delay -= dt;
+          continue;
+        }
+
+        d.progress += dt * 2.4;
+        const t = Math.min(1, d.progress);
+        const ease = t * t;
+
+        d.x = d.startX + (d.targetX - d.startX) * ease;
+        d.y = d.startY + (d.targetY - d.startY) * ease;
+
+        // 꼬리 파티클
+        if (Math.random() < 0.7) {
+          particles.push({
+            x: d.x, y: d.y,
+            vx: (Math.random() - 0.5) * 30,
+            vy: -20 - Math.random() * 30,
+            radius: 2 + Math.random() * 2.5,
+            color: d.tier.beam,
+            alpha: 0.85,
+            decay: 2.4
+          });
+        }
+
+        if (t >= 1 && !d.landed) {
+          d.landed = true;
+          const isHigh = d.tier.id >= 2;
+          spawnBurstParticles(d.targetX, d.targetY, d.tier.color, isHigh ? 32 : 12);
+
+          if (d.tier.id >= 3) {
+            screenFlash = { alpha: d.tier.id === 4 ? 0.65 : 0.35, color: d.tier.color };
+            screenShake = d.tier.id === 4 ? 16 : 8;
+          }
+
+          revealedCards.push({
+            x: d.targetX,
+            y: d.targetY - 35,
+            tier: d.tier,
+            itemName: d.itemName,
+            alpha: 1,
+            life: 3.2
+          });
+
+          activeDrops.splice(i, 1);
+        }
+      }
+
+      // 파티클 물리
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 320 * dt; // 중력
+        p.alpha -= p.decay * dt;
+        if (p.alpha <= 0) particles.splice(i, 1);
+      }
+
+      // 결과 카드 수명
+      for (let i = revealedCards.length - 1; i >= 0; i--) {
+        const c = revealedCards[i];
+        c.life -= dt;
+        if (c.life < 0.6) c.alpha = Math.max(0, c.life / 0.6);
+        if (c.life <= 0) revealedCards.splice(i, 1);
+      }
+    }
+
+    function drawSideViewScene() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const groundY = 385;
+
+      ctx.save();
+      if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+      }
+
+      // 1. 밤하늘 & 원경 실루엣
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+      skyGrad.addColorStop(0, '#050814');
+      skyGrad.addColorStop(1, '#131f3a');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 달과 별빛
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.85)';
+      ctx.beginPath();
+      ctx.arc(580, 85, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 원경 산맥 실루엣
+      ctx.fillStyle = '#0b1326';
+      ctx.beginPath();
+      ctx.moveTo(0, groundY);
+      ctx.lineTo(0, 270);
+      ctx.lineTo(140, 210);
+      ctx.lineTo(290, 290);
+      ctx.lineTo(460, 195);
+      ctx.lineTo(620, 265);
+      ctx.lineTo(w, 220);
+      ctx.lineTo(w, groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. 사이드뷰 지면 (잔디층 + 토양 단면)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, groundY, w, h - groundY);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(0, groundY, w, 4);
+
+      // 지면 타일 패턴
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, groundY);
+        ctx.lineTo(x - 15, h);
+        ctx.stroke();
+      }
+
+      // 3. 우측 소환 제단 (Altar)
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(altar.x - 75, groundY - 14, 150, 14);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(altar.x - 55, groundY - 26, 110, 12);
+
+      // 제단 위 부유 수정(Crystal)
+      const crystalFloat = Math.sin(hero.bobPhase * 0.8) * 6;
+      const cy = altar.crystalY + crystalFloat;
+
+      const glow = ctx.createRadialGradient(altar.x, cy, 4, altar.x, cy, 55);
+      glow.addColorStop(0, 'rgba(56, 189, 248, 0.5)');
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(altar.x, cy, 55, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#7dd3fc';
+      ctx.beginPath();
+      ctx.moveTo(altar.x, cy - 22);
+      ctx.lineTo(altar.x + 14, cy);
+      ctx.lineTo(altar.x, cy + 22);
+      ctx.lineTo(altar.x - 14, cy);
+      ctx.closePath();
+      ctx.fill();
+
+      // 4. 좌측 사이드뷰 플레이어 캐릭터 (소환사)
+      const bobY = Math.sin(hero.bobPhase) * 3;
+      const hx = hero.x;
+      const hy = groundY + bobY;
+
+      // 망토
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath();
+      ctx.moveTo(hx - 6, hy - 44);
+      ctx.lineTo(hx - 24, hy - 6);
+      ctx.lineTo(hx - 4, hy - 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // 몸통 & 머리
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(hx - 8, hy - 42, 16, 28);
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(hx, hy - 52, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 마법 지팡이 (소환 시 들어올리는 모션)
+      const staffAngle = hero.castAnim > 0 ? -0.65 : -0.2;
+      ctx.save();
+      ctx.translate(hx + 10, hy - 32);
+      ctx.rotate(staffAngle);
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 26);
+      ctx.lineTo(0, -34);
+      ctx.stroke();
+
+      // 지팡이 끝 보석
+      ctx.fillStyle = hero.castAnim > 0 ? '#fde047' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, -38, hero.castAnim > 0 ? 8 : 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 5. 낙하하는 소환 유성 및 빛기둥
+      activeDrops.forEach(d => {
+        if (d.delay > 0) return;
+
+        // 유성 꼬리 광선
+        const grad = ctx.createLinearGradient(d.startX, d.startY, d.x, d.y);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(1, d.tier.color);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = d.tier.id >= 3 ? 8 : 4;
+        ctx.beginPath();
+        ctx.moveTo(d.x - (d.targetX - d.startX) * 0.25, d.y - (d.targetY - d.startY) * 0.25);
+        ctx.lineTo(d.x, d.y);
+        ctx.stroke();
+
+        // 유성 코어
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.tier.id >= 3 ? 9 : 6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 6. 파티클
+      particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // 7. 제단 위 획득 결과 배너 표시
+      revealedCards.forEach((c, idx) => {
+        ctx.save();
+        ctx.globalAlpha = c.alpha;
+        const offsetY = (revealedCards.length - 1 - idx) * 28;
+        const boxY = c.y - offsetY - 30;
+
+        // 빛기둥
+        const beamGrad = ctx.createLinearGradient(c.x, groundY - 26, c.x, boxY);
+        beamGrad.addColorStop(0, c.tier.color);
+        beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = beamGrad;
+        ctx.globalAlpha = c.alpha * 0.28;
+        ctx.fillRect(c.x - 14, boxY, 28, groundY - 26 - boxY);
+
+        // 텍스트 라벨
+        ctx.globalAlpha = c.alpha;
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        const label = `[${c.tier.name.split(' ')[0]}] ${c.itemName}`;
+        const textW = ctx.measureText(label).width + 16;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = c.tier.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(c.x - textW / 2, boxY - 12, textW, 22, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = c.tier.color;
+        ctx.fillText(label, c.x, boxY + 3);
+        ctx.restore();
+      });
+
+      // 8. 고등급 획득 화면 섬광
+      if (screenFlash.alpha > 0) {
+        ctx.fillStyle = screenFlash.color;
+        ctx.globalAlpha = screenFlash.alpha;
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
+    }
+
+    let lastTime = 0;
+    function loop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      update(dt);
+      drawSideViewScene();
+      requestAnimationFrame(loop);
+    }
+
+    refreshRatePanel();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

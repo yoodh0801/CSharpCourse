@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D 탑뷰 스플라인 레이싱 (Catmull-Rom Spline Racing)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background-color: #0b1120;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .hud {
+      width: 1000px;
+      max-width: 96vw;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-bottom: none;
+      border-radius: 12px 12px 0 0;
+    }
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .stats span.val { color: #38bdf8; font-variant-numeric: tabular-nums; }
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    button {
+      padding: 7px 12px;
+      border: none;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.05s;
+    }
+    button:active { transform: scale(0.96); }
+    .btn-primary { background: #38bdf8; color: #0f172a; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-secondary { background: #334155; color: #f1f5f9; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-active { background: #f59e0b; color: #0f172a; }
+
+    .canvas-wrap {
+      position: relative;
+      width: 1000px;
+      height: 620px;
+      max-width: 96vw;
+      border: 1px solid #334155;
+      border-radius: 0 0 12px 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #143622;
+    }
+    .tip {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+    .tip strong { color: #38bdf8; }
+    .speedometer {
+      position: absolute;
+      bottom: 14px;
+      right: 16px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 16px;
+      text-align: right;
+      pointer-events: none;
+    }
+    .speed-num {
+      font-size: 28px;
+      font-weight: 900;
+      color: #fbbf24;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    .speed-unit {
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hud">
+    <div class="stats">
+      <div>🏁 랩(Lap): <span class="val" id="lapText">1 / 3</span></div>
+      <div>⏱ 현재 랩: <span class="val" id="curTimeText">0.00s</span></div>
+      <div>🏆 최고 랩: <span class="val" id="bestTimeText">--.--s</span></div>
+    </div>
+
+    <div class="controls-bar">
+      <button class="btn-secondary" id="toggleNodesBtn">🛠️ 제어점 편집: OFF</button>
+      <button class="btn-secondary" id="presetTrackBtn">🔄 랜덤 스플라인 트랙</button>
+      <button class="btn-primary" id="resetCarBtn">차량 위치 초기화 (R)</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="gameCanvas" width="1000" height="620"></canvas>
+
+    <div class="tip" id="tipBox">
+      <strong>W / ↑</strong>: 가속 &nbsp;|&nbsp; <strong>S / ↓</strong>: 브레이크/후진 &nbsp;|&nbsp; <strong>A, D / ←, →</strong>: 조향 &nbsp;|&nbsp; <strong>Space</strong>: 드리프트
+    </div>
+
+    <div class="speedometer">
+      <div class="speed-num" id="speedText">0</div>
+      <div class="speed-unit">KM/H</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const lapText = document.getElementById('lapText');
+    const curTimeText = document.getElementById('curTimeText');
+    const bestTimeText = document.getElementById('bestTimeText');
+    const speedText = document.getElementById('speedText');
+    const toggleNodesBtn = document.getElementById('toggleNodesBtn');
+    const presetTrackBtn = document.getElementById('presetTrackBtn');
+    const resetCarBtn = document.getElementById('resetCarBtn');
+    const tipBox = document.getElementById('tipBox');
+
+    // Catmull-Rom 스플라인 보간 함수 (폐곡선 트랙용)
+    function catmullRom(p0, p1, p2, p3, t) {
+      const t2 = t * t;
+      const t3 = t2 * t;
+      return {
+        x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+        y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+      };
+    }
+
+    // 기본 스플라인 제어점 (8개 제어점으로 부드러운 서킷 구성)
+    let controlPoints = [
+      { x: 240, y: 120 },
+      { x: 520, y: 95 },
+      { x: 820, y: 135 },
+      { x: 865, y: 330 },
+      { x: 750, y: 500 },
+      { x: 510, y: 420 },
+      { x: 290, y: 515 },
+      { x: 145, y: 320 }
+    ];
+
+    const TRACK_HALF_WIDTH = 44; // 도로 반폭
+    let splineSamples = [];      // 스플라인에서 샘플링된 고밀도 도로 중심점 배열
+    let editMode = false;
+    let draggingPointIdx = -1;
+
+    // 제어점으로부터 전체 폐곡선 스플라인 샘플링 및 도로 경계 계산
+    function buildSplineTrack() {
+      splineSamples = [];
+      const n = controlPoints.length;
+      const stepsPerSegment = 45;
+
+      for (let i = 0; i < n; i++) {
+        const p0 = controlPoints[(i - 1 + n) % n];
+        const p1 = controlPoints[i];
+        const p2 = controlPoints[(i + 1) % n];
+        const p3 = controlPoints[(i + 2) % n];
+
+        for (let s = 0; s < stepsPerSegment; s++) {
+          const t = s / stepsPerSegment;
+          const pt = catmullRom(p0, p1, p2, p3, t);
+          splineSamples.push({ x: pt.x, y: pt.y, left: null, right: null, angle: 0 });
+        }
+      }
+
+      // 각 샘플 지점의 접선 각도 및 좌/우 연석 경계 좌표 계산
+      const total = splineSamples.length;
+      for (let i = 0; i < total; i++) {
+        const prev = splineSamples[(i - 1 + total) % total];
+        const curr = splineSamples[i];
+        const next = splineSamples[(i + 1) % total];
+
+        const dx = next.x - prev.x;
+        const dy = next.y - prev.y;
+        const angle = Math.atan2(dy, dx);
+        const perp = angle + Math.PI / 2;
+
+        curr.angle = angle;
+        curr.left = {
+          x: curr.x - Math.cos(perp) * TRACK_HALF_WIDTH,
+          y: curr.y - Math.sin(perp) * TRACK_HALF_WIDTH
+        };
+        curr.right = {
+          x: curr.x + Math.cos(perp) * TRACK_HALF_WIDTH,
+          y: curr.y + Math.sin(perp) * TRACK_HALF_WIDTH
+        };
+      }
+    }
+
+    // 랜덤 스플라인 서킷 생성
+    function generateRandomTrack() {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const count = 8;
+      const newPts = [];
+
+      for (let i = 0; i < count; i++) {
+        const baseAngle = (i / count) * Math.PI * 2 - Math.PI * 0.75;
+        const rx = 250 + Math.random() * 145;
+        const ry = 145 + Math.random() * 95;
+        newPts.push({
+          x: Math.max(95, Math.min(canvas.width - 95, cx + Math.cos(baseAngle) * rx)),
+          y: Math.max(85, Math.min(canvas.height - 85, cy + Math.sin(baseAngle) * ry))
+        });
+      }
+      controlPoints = newPts;
+      buildSplineTrack();
+      resetCar();
+    }
+
+    // 입력 및 마우스 제어점 드래그 처리
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyR') resetCar();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (!editMode) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+      for (let i = 0; i < controlPoints.length; i++) {
+        if (Math.hypot(controlPoints[i].x - mx, controlPoints[i].y - my) <= 16) {
+          draggingPointIdx = i;
+          break;
+        }
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (draggingPointIdx === -1) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+      controlPoints[draggingPointIdx].x = Math.max(65, Math.min(canvas.width - 65, mx));
+      controlPoints[draggingPointIdx].y = Math.max(65, Math.min(canvas.height - 65, my));
+      buildSplineTrack();
+    });
+
+    window.addEventListener('mouseup', () => { draggingPointIdx = -1; });
+
+    toggleNodesBtn.onclick = () => {
+      editMode = !editMode;
+      toggleNodesBtn.textContent = editMode ? '🛠️ 제어점 편집: ON' : '🛠️ 제어점 편집: OFF';
+      toggleNodesBtn.className = editMode ? 'btn-active' : 'btn-secondary';
+      tipBox.innerHTML = editMode
+        ? '<strong>제어점 편집 모드:</strong> 노란색 스플라인 제어점을 마우스로 드래그해 트랙 모양을 실시간으로 변형하세요!'
+        : '<strong>W / ↑</strong>: 가속 &nbsp;|&nbsp; <strong>S / ↓</strong>: 브레이크/후진 &nbsp;|&nbsp; <strong>A, D / ←, →</strong>: 조향 &nbsp;|&nbsp; <strong>Space</strong>: 드리프트';
+    };
+
+    presetTrackBtn.onclick = generateRandomTrack;
+
+    // 플레이어 레이싱카 및 AI 라이벌 차량 상태
+    const car = {
+      x: 0, y: 0,
+      vx: 0, vy: 0,
+      angle: 0,
+      speed: 0,
+      lap: 1,
+      maxLaps: 3,
+      lapTime: 0,
+      bestLap: null,
+      checkpointPassed: false,
+      onTrack: true
+    };
+
+    const aiCar = {
+      splineIdx: 12,
+      speedIdx: 88,
+      x: 0, y: 0,
+      angle: 0
+    };
+
+    let skidMarks = [];
+    let dustParticles = [];
+
+    function resetCar() {
+      if (splineSamples.length === 0) return;
+      const startSample = splineSamples[0];
+      const perp = startSample.angle + Math.PI / 2;
+
+      // 플레이어는 도로 우측 차선, AI는 좌측 차선에서 출발
+      car.x = startSample.x + Math.cos(perp) * 16;
+      car.y = startSample.y + Math.sin(perp) * 16;
+      car.vx = 0;
+      car.vy = 0;
+      car.angle = startSample.angle;
+      car.speed = 0;
+      car.lap = 1;
+      car.lapTime = 0;
+      car.checkpointPassed = false;
+
+      aiCar.splineIdx = 4;
+      skidMarks = [];
+      dustParticles = [];
+      updateHUD();
+    }
+
+    resetCarBtn.onclick = resetCar;
+
+    function updateHUD() {
+      lapText.textContent = `${Math.min(car.lap, car.maxLaps)} / ${car.maxLaps}`;
+      curTimeText.textContent = `${car.lapTime.toFixed(2)}s`;
+      bestTimeText.textContent = car.bestLap !== null ? `${car.bestLap.toFixed(2)}s` : '--.--s';
+      const kmh = Math.round(Math.hypot(car.vx, car.vy) * 0.65);
+      speedText.textContent = kmh;
+    }
+
+    // 차량 현재 위치에서 가장 가까운 스플라인 샘플 인덱스 찾기
+    function getClosestSplineIndex(x, y) {
+      let minDistSq = Infinity;
+      let closestIdx = 0;
+      for (let i = 0; i < splineSamples.length; i++) {
+        const dx = splineSamples[i].x - x;
+        const dy = splineSamples[i].y - y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < minDistSq) {
+          minDistSq = dSq;
+          closestIdx = i;
+        }
+      }
+      return { idx: closestIdx, dist: Math.sqrt(minDistSq) };
+    }
+
+    function update(dt) {
+      car.lapTime += dt;
+
+      // 1. 스플라인 트랙 위인지 잔디(오프로드) 위인지 판정
+      const closest = getClosestSplineIndex(car.x, car.y);
+      car.onTrack = closest.dist <= TRACK_HALF_WIDTH + 6;
+
+      // 2. 랩(Lap) 체크포인트 및 결승선 통과 판정
+      const totalSamples = splineSamples.length;
+      const progressRatio = closest.idx / totalSamples;
+      if (progressRatio > 0.45 && progressRatio < 0.65) {
+        car.checkpointPassed = true;
+      }
+      if (car.checkpointPassed && progressRatio < 0.08) {
+        car.checkpointPassed = false;
+        if (car.bestLap === null || car.lapTime < car.bestLap) {
+          car.bestLap = car.lapTime;
+        }
+        car.lap += 1;
+        car.lapTime = 0;
+      }
+
+      // 3. 차량 물리 및 조향 (아케이드 드리프트 물리)
+      const accelInput = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 0.65 : 0);
+      const steerInput = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+      const isDrifting = Boolean(keys['Space']);
+
+      const forwardX = Math.cos(car.angle);
+      const forwardY = Math.sin(car.angle);
+      const rightX = -forwardY;
+      const rightY = forwardX;
+
+      // 전진 방향 속도 성분과 측면 미끄러짐(횡속도) 성분 분리
+      let forwardSpeed = car.vx * forwardX + car.vy * forwardY;
+      let lateralSpeed = car.vx * rightX + car.vy * rightY;
+
+      // 가속 및 감속
+      const enginePower = car.onTrack ? 420 : 210;
+      const maxSpeed = car.onTrack ? 350 : 165;
+
+      if (accelInput !== 0) {
+        forwardSpeed += accelInput * enginePower * dt;
+      } else {
+        forwardSpeed *= Math.pow(0.45, dt);
+      }
+      forwardSpeed = Math.max(-130, Math.min(maxSpeed, forwardSpeed));
+
+      // 조향 (차량이 움직일 때만 회전 가능)
+      if (Math.abs(forwardSpeed) > 8) {
+        const dirSign = forwardSpeed >= 0 ? 1 : -1;
+        const turnRate = isDrifting ? 3.5 : 2.75;
+        car.angle += steerInput * turnRate * dirSign * dt;
+      }
+
+      // 횡방향 그립력 (드리프트 시 측면 마찰을 낮춰 미끄러짐 연출)
+      const grip = isDrifting ? 0.14 : (car.onTrack ? 0.015 : 0.08);
+      lateralSpeed *= Math.pow(grip, dt);
+
+      // 속도 재합성
+      const newForwardX = Math.cos(car.angle);
+      const newForwardY = Math.sin(car.angle);
+      const newRightX = -newForwardY;
+      const newRightY = newForwardX;
+
+      car.vx = newForwardX * forwardSpeed + newRightX * lateralSpeed;
+      car.vy = newForwardY * forwardSpeed + newRightY * lateralSpeed;
+
+      car.x += car.vx * dt;
+      car.y += car.vy * dt;
+
+      // 화면 경계 제한
+      car.x = Math.max(18, Math.min(canvas.width - 18, car.x));
+      car.y = Math.max(18, Math.min(canvas.height - 18, car.y));
+
+      // 타이어 스키드마크 및 오프로드 흙먼지 파티클
+      if ((isDrifting && Math.abs(forwardSpeed) > 120) || Math.abs(lateralSpeed) > 65) {
+        const rearX = car.x - newForwardX * 12;
+        const rearY = car.y - newForwardY * 12;
+        skidMarks.push({
+          x1: rearX + newRightX * 7, y1: rearY + newRightY * 7,
+          x2: rearX - newRightX * 7, y2: rearY - newRightY * 7,
+          alpha: 0.45
+        });
+        if (skidMarks.length > 260) skidMarks.shift();
+      }
+
+      if (!car.onTrack && Math.abs(forwardSpeed) > 50 && Math.random() < 0.6) {
+        dustParticles.push({
+          x: car.x - newForwardX * 12 + (Math.random() - 0.5) * 10,
+          y: car.y - newForwardY * 12 + (Math.random() - 0.5) * 10,
+          radius: 3 + Math.random() * 4,
+          alpha: 0.65
+        });
+      }
+
+      for (let i = dustParticles.length - 1; i >= 0; i--) {
+        dustParticles[i].alpha -= dt * 1.4;
+        dustParticles[i].radius += dt * 8;
+        if (dustParticles[i].alpha <= 0) dustParticles.splice(i, 1);
+      }
+
+      // 4. AI 라이벌 차량 스플라인 경로 추종
+      aiCar.splineIdx = (aiCar.splineIdx + aiCar.speedIdx * dt) % totalSamples;
+      const idxFloor = Math.floor(aiCar.splineIdx);
+      const idxNext = (idxFloor + 1) % totalSamples;
+      const frac = aiCar.splineIdx - idxFloor;
+
+      const s1 = splineSamples[idxFloor];
+      const s2 = splineSamples[idxNext];
+      const aiCenterX = s1.x + (s2.x - s1.x) * frac;
+      const aiCenterY = s1.y + (s2.y - s1.y) * frac;
+      aiCar.angle = s1.angle;
+
+      const aiPerp = aiCar.angle + Math.PI / 2;
+      aiCar.x = aiCenterX - Math.cos(aiPerp) * 16;
+      aiCar.y = aiCenterY - Math.sin(aiPerp) * 16;
+
+      updateHUD();
+    }
+
+    function drawTrack() {
+      if (splineSamples.length < 3) return;
+
+      // 1. 잔디 배경 질감
+      ctx.fillStyle = '#143622';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= canvas.width; x += 50) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y <= canvas.height; y += 50) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      // 2. 도로 외곽 연석(Red & White Curbs)
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = TRACK_HALF_WIDTH * 2 + 12;
+      ctx.beginPath();
+      splineSamples.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = TRACK_HALF_WIDTH * 2 + 12;
+      ctx.setLineDash([18, 18]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 3. 아스팔트 도로 본체
+      ctx.strokeStyle = '#27303f';
+      ctx.lineWidth = TRACK_HALF_WIDTH * 2;
+      ctx.stroke();
+
+      // 4. 도로 중앙 스플라인 점선
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([14, 18]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 5. 결승선 (Start / Finish Line)
+      const start = splineSamples[0];
+      ctx.save();
+      ctx.translate(start.x, start.y);
+      ctx.rotate(start.angle);
+
+      const rows = 8;
+      const cols = 2;
+      const cellSize = (TRACK_HALF_WIDTH * 2) / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#0f172a';
+          ctx.fillRect(-cellSize + c * cellSize, -TRACK_HALF_WIDTH + r * cellSize, cellSize, cellSize);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawCar(x, y, angle, bodyColor, stripeColor) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // 차량 바닥 그림자
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.roundRect(-16, -9, 34, 22, 5);
+      ctx.fill();
+
+      // 타이어 4개
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(6, -12, 8, 3);
+      ctx.fillRect(6, 9, 8, 3);
+      ctx.fillRect(-13, -12, 8, 3);
+      ctx.fillRect(-13, 9, 8, 3);
+
+      // 차체
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.roundRect(-17, -10, 34, 20, 5);
+      ctx.fill();
+
+      // 레이싱 스트라이프
+      ctx.fillStyle = stripeColor;
+      ctx.fillRect(-15, -2.5, 30, 5);
+
+      // 앞유리(캐노피)
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(0, -7.5, 9, 15, 3);
+      ctx.fill();
+
+      // 리어 스포일러
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-18, -10, 4, 20);
+
+      ctx.restore();
+    }
+
+    function drawSplineEditor() {
+      if (!editMode) return;
+
+      // 제어점 연결 다각형 가이드
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      controlPoints.forEach((pt, i) => {
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 드래그 가능한 제어점 핸들
+      controlPoints.forEach((pt, idx) => {
+        ctx.fillStyle = draggingPointIdx === idx ? '#38bdf8' : '#facc15';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(idx + 1, pt.x, pt.y);
+      });
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      drawTrack();
+
+      // 스키드마크
+      skidMarks.forEach(s => {
+        ctx.fillStyle = `rgba(15, 23, 42, ${s.alpha})`;
+        ctx.fillRect(s.x1 - 1.5, s.y1 - 1.5, 3, 3);
+        ctx.fillRect(s.x2 - 1.5, s.y2 - 1.5, 3, 3);
+      });
+
+      // 오프로드 흙먼지 파티클
+      dustParticles.forEach(d => {
+        ctx.fillStyle = `rgba(163, 145, 110, ${d.alpha})`;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // AI 차량 및 플레이어 차량
+      drawCar(aiCar.x, aiCar.y, aiCar.angle, '#ef4444', '#ffffff');
+      drawCar(car.x, car.y, car.angle, '#38bdf8', '#fde047');
+
+      // 스플라인 제어점 오버레이
+      drawSplineEditor();
+    }
+
+    let lastTime = 0;
+    function loop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    buildSplineTrack();
+    resetCar();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
