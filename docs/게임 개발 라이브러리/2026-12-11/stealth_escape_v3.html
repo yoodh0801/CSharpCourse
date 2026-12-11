@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>STEALTH ESCAPE AI LAB</title>
+<style>
+  body {
+    margin: 0;
+    padding: 16px;
+    background-color: #0f172a;
+    color: #e2e8f0;
+    font-family: sans-serif;
+  }
+  .top-bar {
+    background: #1e293b;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .top-bar h1 {
+    margin: 0;
+    font-size: 18px;
+    color: #38bdf8;
+    float: left;
+    line-height: 32px;
+  }
+  .top-btns {
+    float: right;
+  }
+  .wrap {
+    width: 100%;
+    overflow: hidden;
+  }
+  .game-col {
+    float: left;
+    width: 730px;
+    background: #1e293b;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    margin-right: 14px;
+    margin-bottom: 14px;
+  }
+  .panel-col {
+    float: left;
+    width: 480px;
+    max-width: 100%;
+  }
+  .hud {
+    background: #0f172a;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    margin-bottom: 10px;
+    font-size: 13px;
+  }
+  .hud span {
+    margin-right: 16px;
+  }
+  .canvas-area {
+    position: relative;
+    width: 700px;
+    height: 460px;
+    background: #090d16;
+    border: 2px solid #475569;
+    margin: 0 auto;
+  }
+  canvas {
+    display: block;
+    background: #090d16;
+  }
+  .msg-box {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 700px;
+    height: 460px;
+    background: rgba(15, 23, 42, 0.88);
+    text-align: center;
+    padding-top: 150px;
+    display: none;
+  }
+  .card {
+    background: #1e293b;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    margin-bottom: 12px;
+  }
+  .card h3 {
+    margin: 0 0 10px 0;
+    font-size: 15px;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 6px;
+  }
+  button {
+    background: #334155;
+    color: #fff;
+    border: 1px solid #64748b;
+    padding: 6px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+    margin-right: 4px;
+  }
+  button:hover { background: #475569; }
+  button.on { background: #7c3aed; border-color: #a78bfa; }
+  button.blue { background: #0284c7; border-color: #38bdf8; }
+  button.green { background: #059669; border-color: #34d399; }
+  button.red { background: #dc2626; border-color: #f87171; }
+  .row {
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .row label {
+    display: inline-block;
+    width: 170px;
+  }
+  .row input[type="range"] {
+    width: 210px;
+    vertical-align: middle;
+  }
+  .row b {
+    color: #38bdf8;
+    margin-left: 6px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    margin-top: 8px;
+  }
+  th, td {
+    border: 1px solid #334155;
+    padding: 5px;
+    text-align: center;
+  }
+  th { background: #0f172a; color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <h1>STEALTH ESCAPE : 기만 투척 &amp; AI 탈출 성공률 시뮬레이터</h1>
+  <div class="top-btns">
+    <button id="bManual" class="on" onclick="setMode(false)">수동 조작</button>
+    <button id="bAI" onclick="setMode(true)">AI 자동 플레이</button>
+    <button class="red" onclick="initGame()">게임 초기화</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="game-col">
+    <div class="hud">
+      <span>상태: <b id="lblState" style="color:#34d399;">은신 중</b></span>
+      <span>기만 투척 (우클릭 또는 Q키): <b id="lblDecoy" style="color:#c084fc;">2 / 2회</b></span>
+      <span>경과 시간: <b id="lblTime">0.0초</b></span>
+    </div>
+
+    <div class="canvas-area">
+      <canvas id="gameCanvas" width="700" height="460"></canvas>
+      <div id="msgBox" class="msg-box">
+        <h2 id="msgTitle" style="font-size:28px;color:#34d399;margin-bottom:8px;">탈출 성공!</h2>
+        <p id="msgDesc" style="margin-bottom:16px;">무사히 탈출구에 도착했습니다.</p>
+        <button class="blue" onclick="initGame()">다시 시작하기</button>
+      </div>
+    </div>
+
+    <div style="margin-top:10px;font-size:12px;color:#cbd5e1;">
+      ● <span style="color:#38bdf8;">파란원</span>: 플레이어(좌클릭 이동) &nbsp;
+      ● <span style="color:#a855f7;">보라원</span>: 기만 미끼(우클릭/Q 투척) &nbsp;
+      ● <span style="color:#ef4444;">빨간원</span>: 적 AI &nbsp;
+      ● <span style="color:#10b981;">초록원</span>: 탈출구(EXIT)
+    </div>
+  </div>
+
+  <div class="panel-col">
+    <div class="card">
+      <h3>⚙️ 게임 &amp; AI 수치 조절</h3>
+      <div class="row">
+        <label>맵 선택</label>
+        <select id="selMap" onchange="changeMap()" style="background:#0f172a;color:#fff;padding:4px;border:1px solid #475569;">
+          <option value="0">맵 1: 기본 연구소</option>
+          <option value="1">맵 2: 중앙 회랑</option>
+          <option value="2">맵 3: 다중 격벽</option>
+        </select>
+      </div>
+      <div class="row"><label>적 AI 시야각 (FOV)</label><input type="range" id="sFov" min="30" max="150" step="5" value="75" oninput="syncCfg()"><b id="tFov">75°</b></div>
+      <div class="row"><label>적 AI 시야 거리</label><input type="range" id="sDist" min="80" max="320" step="10" value="190" oninput="syncCfg()"><b id="tDist">190px</b></div>
+      <div class="row"><label>경계 게이지 배율</label><input type="range" id="sAlert" min="0.5" max="3.0" step="0.1" value="1.0" oninput="syncCfg()"><b id="tAlert">1.0x</b></div>
+      <div class="row"><label>순찰 지점 대기 시간</label><input type="range" id="sWait" min="0.0" max="4.0" step="0.5" value="1.5" oninput="syncCfg()"><b id="tWait">1.5초</b></div>
+      <div class="row"><label>기만 투척 유인 반경</label><input type="range" id="sDecRad" min="100" max="400" step="20" value="220" oninput="syncCfg()"><b id="tDecRad">220px</b></div>
+      <div class="row"><label>기만 미끼 지속 시간</label><input type="range" id="sDecDur" min="1.5" max="8.0" step="0.5" value="4.0" oninput="syncCfg()"><b id="tDecDur">4.0초</b></div>
+      <div class="row"><label>AI 기만 스킬 활용 성향</label><input type="range" id="sAiDec" min="0" max="100" step="10" value="70" oninput="syncCfg()"><b id="tAiDec">70%</b></div>
+      <div class="row"><label>적 AI 인원 수</label><input type="range" id="sEnCnt" min="1" max="5" step="1" value="3" oninput="syncCfg()"><b id="tEnCnt">3명</b></div>
+    </div>
+
+    <div class="card">
+      <h3>📊 AI 탈출 성공률 시뮬레이터</h3>
+      <div style="margin-bottom:10px;">
+        <button id="bLoop" class="blue" onclick="toggleLoop()">연속 AI 실행: OFF</button>
+        <button class="green" onclick="runBatch50()">고속 시뮬레이션 (50회)</button>
+        <button onclick="clearLogs()">기록 초기화</button>
+      </div>
+      <div style="background:#0f172a;padding:8px;border-radius:6px;font-size:13px;margin-bottom:8px;">
+        현재 조건 시도: <b id="stTry" style="color:#38bdf8;">0</b>회 &nbsp;|&nbsp;
+        성공: <b id="stWin" style="color:#34d399;">0</b>회 &nbsp;|&nbsp;
+        성공률: <b id="stRate" style="color:#fbbf24;">0.0%</b>
+      </div>
+      <div style="max-height:200px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>맵</th>
+              <th>적</th>
+              <th>FOV/거리</th>
+              <th>경계</th>
+              <th>기만(반경/초)</th>
+              <th>AI기만</th>
+              <th>성공/시도</th>
+              <th>성공률</th>
+            </tr>
+          </thead>
+          <tbody id="logBody">
+            <tr><td colspan="8" style="color:#64748b;">시뮬레이션을 실행하면 수치별 성공률이 기록됩니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var canvas = document.getElementById('gameCanvas');
+var ctx = canvas.getContext('2d');
+var W = 700;
+var H = 460;
+var CELL = 20;
+var COLS = 35;
+var ROWS = 23;
+
+var MAPS = [
+  {
+    name: "기본 연구소",
+    walls: [
+      {x: 140, y: 0, w: 22, h: 165},
+      {x: 140, y: 245, w: 22, h: 215},
+      {x: 320, y: 90, w: 22, h: 260},
+      {x: 500, y: 0, w: 22, h: 185},
+      {x: 500, y: 275, w: 22, h: 185},
+      {x: 215, y: 210, w: 60, h: 22}
+    ],
+    patrols: [
+      [{x: 230, y: 65}, {x: 230, y: 395}],
+      [{x: 410, y: 395}, {x: 410, y: 75}],
+      [{x: 590, y: 105}, {x: 590, y: 350}],
+      [{x: 80, y: 355}, {x: 240, y: 355}],
+      [{x: 420, y: 230}, {x: 630, y: 230}]
+    ]
+  },
+  {
+    name: "중앙 회랑",
+    walls: [
+      {x: 160, y: 75, w: 150, h: 22},
+      {x: 160, y: 365, w: 150, h: 22},
+      {x: 390, y: 75, w: 150, h: 22},
+      {x: 390, y: 365, w: 150, h: 22},
+      {x: 340, y: 155, w: 22, h: 150}
+    ],
+    patrols: [
+      [{x: 235, y: 135}, {x: 235, y: 325}],
+      [{x: 465, y: 325}, {x: 465, y: 135}],
+      [{x: 115, y: 230}, {x: 290, y: 230}],
+      [{x: 410, y: 230}, {x: 600, y: 230}],
+      [{x: 570, y: 60}, {x: 570, y: 400}]
+    ]
+  },
+  {
+    name: "다중 격벽",
+    walls: [
+      {x: 120, y: 50, w: 22, h: 145},
+      {x: 120, y: 260, w: 22, h: 145},
+      {x: 260, y: 0, w: 22, h: 125},
+      {x: 260, y: 185, w: 22, h: 105},
+      {x: 260, y: 345, w: 22, h: 115},
+      {x: 420, y: 70, w: 22, h: 135},
+      {x: 420, y: 270, w: 22, h: 135},
+      {x: 550, y: 0, w: 22, h: 200},
+      {x: 550, y: 280, w: 22, h: 180}
+    ],
+    patrols: [
+      [{x: 190, y: 75}, {x: 190, y: 385}],
+      [{x: 340, y: 385}, {x: 340, y: 75}],
+      [{x: 485, y: 90}, {x: 485, y: 370}],
+      [{x: 620, y: 135}, {x: 620, y: 325}],
+      [{x: 70, y: 230}, {x: 200, y: 230}]
+    ]
+  }
+];
+
+var cfg = {
+  mapIdx: 0,
+  fov: 75,
+  dist: 190,
+  alert: 1.0,
+  wait: 1.5,
+  decRad: 220,
+  decDur: 4.0,
+  aiDec: 0.7,
+  enCnt: 3
+};
+
+var aiMode = false;
+var autoLoop = false;
+var gameOver = false;
+var elapsed = 0;
+var player = {x: 40, y: 40, r: 11, spd: 145, path: [], charges: 2, cd: 0, replan: 0, stuck: 0, lastX: 40, lastY: 40};
+var enemies = [];
+var decoys = [];
+var walls = [];
+var exitObj = {x: 656, y: 416, r: 22};
+var statsDB = {};
+var mousePos = {x: 350, y: 230};
+
+function syncCfg() {
+  cfg.fov = parseInt(document.getElementById('sFov').value, 10);
+  cfg.dist = parseInt(document.getElementById('sDist').value, 10);
+  cfg.alert = parseFloat(document.getElementById('sAlert').value);
+  cfg.wait = parseFloat(document.getElementById('sWait').value);
+  cfg.decRad = parseInt(document.getElementById('sDecRad').value, 10);
+  cfg.decDur = parseFloat(document.getElementById('sDecDur').value);
+  cfg.aiDec = parseInt(document.getElementById('sAiDec').value, 10) / 100;
+  cfg.enCnt = parseInt(document.getElementById('sEnCnt').value, 10);
+
+  document.getElementById('tFov').innerHTML = cfg.fov + '°';
+  document.getElementById('tDist').innerHTML = cfg.dist + 'px';
+  document.getElementById('tAlert').innerHTML = cfg.alert.toFixed(1) + 'x';
+  document.getElementById('tWait').innerHTML = cfg.wait.toFixed(1) + '초';
+  document.getElementById('tDecRad').innerHTML = cfg.decRad + 'px';
+  document.getElementById('tDecDur').innerHTML = cfg.decDur.toFixed(1) + '초';
+  document.getElementById('tAiDec').innerHTML = Math.round(cfg.aiDec * 100) + '%';
+  document.getElementById('tEnCnt').innerHTML = cfg.enCnt + '명';
+  updateStatsTable();
+}
+
+function changeMap() {
+  cfg.mapIdx = parseInt(document.getElementById('selMap').value, 10);
+  initGame();
+  updateStatsTable();
+}
+
+function setMode(isAI) {
+  aiMode = isAI;
+  if (!isAI) {
+    autoLoop = false;
+    document.getElementById('bLoop').innerHTML = '연속 AI 실행: OFF';
+  }
+  document.getElementById('bManual').className = isAI ? '' : 'on';
+  document.getElementById('bAI').className = isAI ? 'on' : '';
+}
+
+function toggleLoop() {
+  setMode(true);
+  autoLoop = !autoLoop;
+  document.getElementById('bLoop').innerHTML = '연속 AI 실행: ' + (autoLoop ? 'ON' : 'OFF');
+  if (autoLoop && gameOver) initGame();
+}
+
+function clearLogs() {
+  statsDB = {};
+  updateStatsTable();
+}
+
+function getKey() {
+  return cfg.mapIdx + '_' + cfg.enCnt + '_' + cfg.fov + '_' + cfg.dist + '_' + cfg.alert.toFixed(1) + '_' + cfg.decRad + '_' + cfg.decDur.toFixed(1) + '_' + Math.round(cfg.aiDec * 100);
+}
+
+function saveStat(won) {
+  var k = getKey();
+  if (!statsDB[k]) {
+    statsDB[k] = {
+      map: MAPS[cfg.mapIdx].name,
+      en: cfg.enCnt,
+      fov: cfg.fov,
+      dist: cfg.dist,
+      alert: cfg.alert.toFixed(1),
+      dec: cfg.decRad + 'px/' + cfg.decDur.toFixed(1) + 's',
+      aiDec: Math.round(cfg.aiDec * 100) + '%',
+      tries: 0,
+      wins: 0
+    };
+  }
+  statsDB[k].tries += 1;
+  if (won) statsDB[k].wins += 1;
+  updateStatsTable();
+}
+
+function updateStatsTable() {
+  var k = getKey();
+  var cur = statsDB[k];
+  if (cur) {
+    document.getElementById('stTry').innerHTML = cur.tries;
+    document.getElementById('stWin').innerHTML = cur.wins;
+    document.getElementById('stRate').innerHTML = ((cur.wins / cur.tries) * 100).toFixed(1) + '%';
+  } else {
+    document.getElementById('stTry').innerHTML = '0';
+    document.getElementById('stWin').innerHTML = '0';
+    document.getElementById('stRate').innerHTML = '0.0%';
+  }
+
+  var keys = Object.keys(statsDB);
+  var body = document.getElementById('logBody');
+  if (keys.length === 0) {
+    body.innerHTML = '<tr><td colspan="8" style="color:#64748b;">시뮬레이션을 실행하면 수치별 성공률이 기록됩니다.</td></tr>';
+    return;
+  }
+  var rows = '';
+  for (var i = keys.length - 1; i >= 0; i--) {
+    var r = statsDB[keys[i]];
+    var pct = ((r.wins / r.tries) * 100).toFixed(1);
+    var col = pct >= 70 ? '#34d399' : (pct >= 35 ? '#fbbf24' : '#f87171');
+    rows += '<tr><td>' + r.map + '</td><td>' + r.en + '명</td><td>' + r.fov + '°/' + r.dist + '</td><td>' + r.alert + 'x</td><td>' + r.dec + '</td><td>' + r.aiDec + '</td><td>' + r.wins + '/' + r.tries + '</td><td style="color:' + col + ';font-weight:bold;">' + pct + '%</td></tr>';
+  }
+  body.innerHTML = rows;
+}
+
+function dist(x1, y1, x2, y2) {
+  var dx = x1 - x2;
+  var dy = y1 - y2;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+function segCross(x1, y1, x2, y2, x3, y3, x4, y4) {
+  var d = (y4 - y3) * (x2 - x1) - (x4 - x3) * (y2 - y1);
+  if (d === 0) return false;
+  var ua = ((x4 - x3) * (y1 - y3) - (y4 - y3) * (x1 - x3)) / d;
+  var ub = ((x2 - x1) * (y1 - y3) - (y2 - y1) * (x1 - x3)) / d;
+  return ua >= 0 && ua <= 1 && ub >= 0 && ub <= 1;
+}
+
+function canSeeLine(x1, y1, x2, y2) {
+  for (var i = 0; i < walls.length; i++) {
+    var w = walls[i];
+    if (segCross(x1, y1, x2, y2, w.x, w.y, w.x + w.w, w.y)) return false;
+    if (segCross(x1, y1, x2, y2, w.x + w.w, w.y, w.x + w.w, w.y + w.h)) return false;
+    if (segCross(x1, y1, x2, y2, w.x + w.w, w.y + w.h, w.x, w.y + w.h)) return false;
+    if (segCross(x1, y1, x2, y2, w.x, w.y + w.h, w.x, w.y)) return false;
+  }
+  return true;
+}
+
+function isBlocked(x, y, pad) {
+  if (x < pad || x > W - pad || y < pad || y > H - pad) return true;
+  for (var i = 0; i < walls.length; i++) {
+    var w = walls[i];
+    if (x + pad > w.x && x - pad < w.x + w.w && y + pad > w.y && y - pad < w.y + w.h) return true;
+  }
+  return false;
+}
+
+function findPath(sx, sy, gx, gy, avoid) {
+  var c0 = Math.max(0, Math.min(COLS - 1, Math.floor(sx / CELL)));
+  var r0 = Math.max(0, Math.min(ROWS - 1, Math.floor(sy / CELL)));
+  var c1 = Math.max(0, Math.min(COLS - 1, Math.floor(gx / CELL)));
+  var r1 = Math.max(0, Math.min(ROWS - 1, Math.floor(gy / CELL)));
+
+  var gridCost = [];
+  for (var r = 0; r < ROWS; r++) {
+    gridCost[r] = [];
+    for (var c = 0; c < COLS; c++) {
+      var wx = c * CELL + 10;
+      var wy = r * CELL + 10;
+      if (isBlocked(wx, wy, 10)) {
+        gridCost[r][c] = 9999;
+        continue;
+      }
+      var pen = 0;
+      if (avoid) {
+        for (var i = 0; i < enemies.length; i++) {
+          var e = enemies[i];
+          var d = dist(wx, wy, e.x, e.y);
+          if (d < cfg.dist + 30) {
+            var a = Math.atan2(wy - e.y, wx - e.x);
+            var df = a - e.angle;
+            while (df > Math.PI) df -= Math.PI * 2;
+            while (df < -Math.PI) df += Math.PI * 2;
+            if (Math.abs(df) <= (cfg.fov * Math.PI / 180) / 2 + 0.15 && canSeeLine(e.x, e.y, wx, wy)) {
+              pen += 45;
+            } else if (d < 85) {
+              pen += 18;
+            }
+          }
+        }
+      }
+      gridCost[r][c] = pen;
+    }
+  }
+
+  var open = [{c: c0, r: r0, g: 0, h: dist(c0, r0, c1, r1), p: null}];
+  var closed = {};
+  var best = open[0];
+  var dirs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.4],[1,-1,1.4],[-1,1,1.4],[-1,-1,1.4]];
+  var loops = 0;
+
+  while (open.length > 0 && loops < 1200) {
+    loops++;
+    open.sort(function(a, b) { return (a.g + a.h) - (b.g + b.h); });
+    var cur = open.shift();
+    if (cur.h < best.h) best = cur;
+    if (cur.c === c1 && cur.r === r1) { best = cur; break; }
+
+    var id = cur.c + ',' + cur.r;
+    if (closed[id]) continue;
+    closed[id] = true;
+
+    for (var k = 0; k < dirs.length; k++) {
+      var nc = cur.c + dirs[k][0];
+      var nr = cur.r + dirs[k][1];
+      if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+      if (closed[nc + ',' + nr]) continue;
+      if (gridCost[nr][nc] >= 9999) continue;
+      open.push({
+        c: nc, r: nr,
+        g: cur.g + dirs[k][2] + gridCost[nr][nc],
+        h: dist(nc, nr, c1, r1),
+        p: cur
+      });
+    }
+  }
+
+  var res = [];
+  var n = best;
+  while (n && n.p) {
+    res.unshift({x: n.c * CELL + 10, y: n.r * CELL + 10});
+    n = n.p;
+  }
+  return res;
+}
+
+function throwDecoy(tx, ty) {
+  if (player.charges <= 0 || player.cd > 0) return false;
+  var d = dist(player.x, player.y, tx, ty);
+  var fx = tx, fy = ty;
+  if (d > 250) {
+    var a = Math.atan2(ty - player.y, tx - player.x);
+    fx = player.x + Math.cos(a) * 250;
+    fy = player.y + Math.sin(a) * 250;
+  }
+  if (isBlocked(fx, fy, 8)) return false;
+
+  player.charges -= 1;
+  player.cd = 1.0;
+  decoys.push({x: fx, y: fy, timer: cfg.decDur});
+
+  for (var i = 0; i < enemies.length; i++) {
+    var e = enemies[i];
+    if (e.state !== 'CHASE' && dist(e.x, e.y, fx, fy) <= cfg.decRad) {
+      e.state = 'DISTRACTED';
+      e.tx = fx;
+      e.ty = fy;
+      e.gauge = Math.max(e.gauge, 45);
+    }
+  }
+  return true;
+}
+
+function initGame() {
+  var m = MAPS[cfg.mapIdx];
+  walls = [];
+  for (var i = 0; i < m.walls.length; i++) {
+    walls.push({x: m.walls[i].x, y: m.walls[i].y, w: m.walls[i].w, h: m.walls[i].h});
+  }
+  decoys = [];
+  gameOver = false;
+  elapsed = 0;
+  player = {x: 40, y: 40, r: 11, spd: 145, path: [], charges: 2, cd: 0, replan: 0, stuck: 0, lastX: 40, lastY: 40};
+
+  enemies = [];
+  for (var i = 0; i < cfg.enCnt; i++) {
+    var pts = m.patrols[i % m.patrols.length];
+    var p0 = pts[0];
+    var p1 = pts[1] || pts[0];
+    enemies.push({
+      x: p0.x, y: p0.y, r: 12,
+      angle: Math.atan2(p1.y - p0.y, p1.x - p0.x),
+      pts: pts,
+      wp: 1 % pts.length,
+      wait: 0,
+      state: 'PATROL',
+      gauge: 0,
+      tx: 0, ty: 0
+    });
+  }
+  document.getElementById('msgBox').style.display = 'none';
+  drawFrame();
+}
+
+function turnAngle(cur, tar, step) {
+  var df = tar - cur;
+  while (df > Math.PI) df -= Math.PI * 2;
+  while (df < -Math.PI) df += Math.PI * 2;
+  if (Math.abs(df) <= step) return tar;
+  return cur + (df > 0 ? step : -step);
+}
+
+function moveEnemy(e, tx, ty, spd, dt) {
+  var a = Math.atan2(ty - e.y, tx - e.x);
+  e.angle = turnAngle(e.angle, a, 7 * dt);
+  var nx = e.x + Math.cos(e.angle) * spd * dt;
+  var ny = e.y + Math.sin(e.angle) * spd * dt;
+  if (!isBlocked(nx, e.y, e.r)) e.x = nx;
+  if (!isBlocked(e.x, ny, e.r)) e.y = ny;
+}
+
+function endRound(won, isFast) {
+  gameOver = true;
+  saveStat(won);
+  if (isFast) return;
+
+  if (autoLoop && aiMode) {
+    setTimeout(function() { if (autoLoop) initGame(); }, 150);
+    return;
+  }
+
+  var box = document.getElementById('msgBox');
+  var title = document.getElementById('msgTitle');
+  var desc = document.getElementById('msgDesc');
+  box.style.display = 'block';
+  title.innerHTML = won ? '탈출 성공!' : '발각 및 포획!';
+  title.style.color = won ? '#34d399' : '#f87171';
+  desc.innerHTML = won ? (elapsed.toFixed(1) + '초 만에 탈출구에 도착했습니다.') : ('적 AI에게 발각되었습니다. (생존 ' + elapsed.toFixed(1) + '초)');
+}
+
+function updateStep(dt, isFast) {
+  if (gameOver) return;
+  elapsed += dt;
+  if (elapsed > 45.0) { endRound(false, isFast); return; }
+
+  if (player.cd > 0) player.cd -= dt;
+
+  // 플레이어 AI 판단
+  if (aiMode || isFast) {
+    player.replan -= dt;
+    player.stuck += dt;
+
+    if (player.charges > 0 && player.cd <= 0 && Math.random() < cfg.aiDec * dt * 2.5) {
+      for (var i = 0; i < enemies.length; i++) {
+        var e = enemies[i];
+        var d = dist(player.x, player.y, e.x, e.y);
+        if (d < cfg.dist + 35 && (e.gauge > 15 || d < 155)) {
+          var side = Math.atan2(e.y - player.y, e.x - player.x) + (Math.random() > 0.5 ? 1.15 : -1.15);
+          var tx = Math.max(25, Math.min(W - 25, e.x + Math.cos(side) * 110));
+          var ty = Math.max(25, Math.min(H - 25, e.y + Math.sin(side) * 110));
+          if (throwDecoy(tx, ty)) {
+            player.replan = 0;
+            break;
+          }
+        }
+      }
+    }
+
+    if (player.replan <= 0 || player.path.length === 0) {
+      player.replan = 0.25;
+      player.path = findPath(player.x, player.y, exitObj.x, exitObj.y, true);
+      if (player.path.length === 0) player.path = findPath(player.x, player.y, exitObj.x, exitObj.y, false);
+    }
+
+    if (player.stuck >= 1.0) {
+      if (dist(player.x, player.y, player.lastX, player.lastY) < 12) {
+        var rx = Math.max(35, Math.min(W - 35, player.x + (Math.random() - 0.5) * 160));
+        var ry = Math.max(35, Math.min(H - 35, player.y + (Math.random() - 0.5) * 160));
+        player.path = findPath(player.x, player.y, rx, ry, false);
+      }
+      player.lastX = player.x;
+      player.lastY = player.y;
+      player.stuck = 0;
+    }
+  }
+
+  // 플레이어 이동
+  if (player.path.length > 0) {
+    var pt = player.path[0];
+    if (dist(player.x, player.y, pt.x, pt.y) < 6) {
+      player.path.shift();
+    } else {
+      var a = Math.atan2(pt.y - player.y, pt.x - player.x);
+      var nx = player.x + Math.cos(a) * player.spd * dt;
+      var ny = player.y + Math.sin(a) * player.spd * dt;
+      if (!isBlocked(nx, player.y, player.r)) player.x = nx;
+      if (!isBlocked(player.x, ny, player.r)) player.y = ny;
+    }
+  }
+
+  if (dist(player.x, player.y, exitObj.x, exitObj.y) <= exitObj.r + player.r - 4) {
+    endRound(true, isFast);
+    return;
+  }
+
+  // 기만 미끼
+  for (var i = decoys.length - 1; i >= 0; i--) {
+    var dc = decoys[i];
+    dc.timer -= dt;
+    for (var j = 0; j < enemies.length; j++) {
+      var e = enemies[j];
+      if (e.state !== 'CHASE' && dist(e.x, e.y, dc.x, dc.y) <= cfg.decRad) {
+        e.state = 'DISTRACTED';
+        e.tx = dc.x;
+        e.ty = dc.y;
+      }
+    }
+    if (dc.timer <= 0) decoys.splice(i, 1);
+  }
+
+  // 적 AI
+  for (var i = 0; i < enemies.length; i++) {
+    var e = enemies[i];
+    var dp = dist(e.x, e.y, player.x, player.y);
+    var sees = false;
+    if (dp <= cfg.dist) {
+      var ap = Math.atan2(player.y - e.y, player.x - e.x);
+      var df = ap - e.angle;
+      while (df > Math.PI) df -= Math.PI * 2;
+      while (df < -Math.PI) df += Math.PI * 2;
+      if (Math.abs(df) <= (cfg.fov * Math.PI / 180) / 2 && canSeeLine(e.x, e.y, player.x, player.y)) {
+        sees = true;
+      }
+    }
+
+    if (sees) {
+      var fac = 1.4 - (dp / cfg.dist) * 0.6;
+      e.gauge = Math.min(100, e.gauge + 68 * cfg.alert * fac * dt);
+      e.tx = player.x;
+      e.ty = player.y;
+      if (e.gauge >= 100) e.state = 'CHASE';
+      else if (e.state !== 'CHASE') e.state = 'ALERT';
+    } else {
+      e.gauge = Math.max(0, e.gauge - (e.state === 'CHASE' ? 18 : 24) * dt);
+      if (e.gauge === 0 && (e.state === 'CHASE' || e.state === 'ALERT')) e.state = 'PATROL';
+    }
+
+    if (e.state === 'CHASE') {
+      moveEnemy(e, player.x, player.y, 132, dt);
+    } else if (e.state === 'ALERT') {
+      e.angle = turnAngle(e.angle, Math.atan2(e.ty - e.y, e.tx - e.x), 5 * dt);
+      if (dist(e.x, e.y, e.tx, e.ty) > 14) moveEnemy(e, e.tx, e.ty, 92, dt);
+    } else if (e.state === 'DISTRACTED') {
+      if (dist(e.x, e.y, e.tx, e.ty) > 20) {
+        moveEnemy(e, e.tx, e.ty, 96, dt);
+      } else {
+        e.angle += 2.8 * dt;
+        var hasDc = false;
+        for (var dIdx = 0; dIdx < decoys.length; dIdx++) {
+          if (dist(decoys[dIdx].x, decoys[dIdx].y, e.tx, e.ty) < 15) hasDc = true;
+        }
+        if (!hasDc) e.state = 'PATROL';
+      }
+    } else {
+      var wp = e.pts[e.wp];
+      if (dist(e.x, e.y, wp.x, wp.y) < 8) {
+        e.wait += dt;
+        if (e.wait >= cfg.wait) {
+          e.wait = 0;
+          e.wp = (e.wp + 1) % e.pts.length;
+        }
+      } else {
+        moveEnemy(e, wp.x, wp.y, 85, dt);
+      }
+    }
+
+    if (dist(e.x, e.y, player.x, player.y) <= e.r + player.r - 2) {
+      endRound(false, isFast);
+      return;
+    }
+  }
+}
+
+function rayEnd(ox, oy, ang, maxD) {
+  for (var d = 8; d <= maxD; d += 8) {
+    var px = ox + Math.cos(ang) * d;
+    var py = oy + Math.sin(ang) * d;
+    if (px <= 0 || px >= W || py <= 0 || py >= H) return {x: px, y: py};
+    for (var i = 0; i < walls.length; i++) {
+      var w = walls[i];
+      if (px >= w.x && px <= w.x + w.w && py >= w.y && py <= w.y + w.h) return {x: px, y: py};
+    }
+  }
+  return {x: ox + Math.cos(ang) * maxD, y: oy + Math.sin(ang) * maxD};
+}
+
+function drawFrame() {
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 0, W, H);
+
+  // 배경 격자
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1;
+  for (var x = 0; x <= W; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (var y = 0; y <= H; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  // 탈출구
+  ctx.fillStyle = '#10b981';
+  ctx.beginPath();
+  ctx.arc(exitObj.x, exitObj.y, exitObj.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('EXIT', exitObj.x, exitObj.y + 4);
+
+  // 벽
+  for (var i = 0; i < walls.length; i++) {
+    var w = walls[i];
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+  }
+
+  // 플레이어 경로
+  if (player.path.length > 0) {
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(player.x, player.y);
+    for (var i = 0; i < player.path.length; i++) {
+      ctx.lineTo(player.path[i].x, player.path[i].y);
+    }
+    ctx.stroke();
+  }
+
+  // 기만 미끼
+  for (var i = 0; i < decoys.length; i++) {
+    var dc = decoys[i];
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(dc.x, dc.y, cfg.decRad, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#a855f7';
+    ctx.beginPath();
+    ctx.arc(dc.x, dc.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(dc.timer.toFixed(1) + 's', dc.x, dc.y - 10);
+  }
+
+  // 적 AI 및 시야각
+  for (var i = 0; i < enemies.length; i++) {
+    var e = enemies[i];
+    var half = (cfg.fov * Math.PI / 180) / 2;
+    ctx.beginPath();
+    ctx.moveTo(e.x, e.y);
+    for (var r = 0; r <= 24; r++) {
+      var ra = e.angle - half + (cfg.fov * Math.PI / 180) * (r / 24);
+      var p = rayEnd(e.x, e.y, ra, cfg.dist);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = e.state === 'CHASE' ? 'rgba(239, 68, 68, 0.35)' : (e.state === 'ALERT' ? 'rgba(245, 158, 11, 0.3)' : 'rgba(239, 68, 68, 0.18)');
+    ctx.fill();
+
+    ctx.fillStyle = e.state === 'DISTRACTED' ? '#c084fc' : '#ef4444';
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (e.gauge > 0) {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(e.x - 15, e.y - 20, 30, 4);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(e.x - 15, e.y - 20, 30 * (e.gauge / 100), 4);
+    }
+  }
+
+  // 플레이어
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // HUD 텍스트 갱신
+  var topS = '은신 중';
+  var topC = '#34d399';
+  for (var i = 0; i < enemies.length; i++) {
+    if (enemies[i].state === 'CHASE') { topS = '추격당함!'; topC = '#f87171'; break; }
+    if (enemies[i].state === 'ALERT') { topS = '경계 상승'; topC = '#fbbf24'; }
+    if (enemies[i].state === 'DISTRACTED' && topS === '은신 중') { topS = '적 유인 중'; topC = '#c084fc'; }
+  }
+  if (aiMode) { topS = 'AI 자율주행 (' + topS + ')'; topC = '#60a5fa'; }
+  var lblS = document.getElementById('lblState');
+  lblS.innerHTML = topS;
+  lblS.style.color = topC;
+  document.getElementById('lblDecoy').innerHTML = player.charges + ' / 2회';
+  document.getElementById('lblTime').innerHTML = elapsed.toFixed(1) + '초';
+}
+
+function runBatch50() {
+  var prevLoop = autoLoop;
+  autoLoop = false;
+  document.getElementById('bLoop').innerHTML = '연속 AI 실행: OFF';
+  for (var n = 0; n < 50; n++) {
+    initGame();
+    var stepCnt = 0;
+    while (!gameOver && stepCnt < 900) {
+      updateStep(0.05, true);
+      stepCnt++;
+    }
+  }
+  autoLoop = prevLoop;
+  initGame();
+}
+
+canvas.onmousemove = function(e) {
+  var rect = canvas.getBoundingClientRect();
+  mousePos.x = e.clientX - rect.left;
+  mousePos.y = e.clientY - rect.top;
+};
+
+canvas.onclick = function(e) {
+  if (aiMode || gameOver) return;
+  var rect = canvas.getBoundingClientRect();
+  var tx = e.clientX - rect.left;
+  var ty = e.clientY - rect.top;
+  player.path = findPath(player.x, player.y, tx, ty, false);
+};
+
+canvas.oncontextmenu = function(e) {
+  e.preventDefault();
+  if (aiMode || gameOver) return false;
+  var rect = canvas.getBoundingClientRect();
+  throwDecoy(e.clientX - rect.left, e.clientY - rect.top);
+  return false;
+};
+
+document.onkeydown = function(e) {
+  var key = e.key || String.fromCharCode(e.keyCode);
+  if ((key === 'q' || key === 'Q') && !aiMode && !gameOver) {
+    throwDecoy(mousePos.x, mousePos.y);
+  }
+};
+
+initGame();
+setInterval(function() {
+  updateStep(0.03, false);
+  drawFrame();
+}, 30);
+</script>
+</body>
+</html>

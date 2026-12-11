@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2D 탑뷰 스텔스 게임</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+  }
+  body {
+    background-color: #0f172a;
+    color: #f1f5f9;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container {
+    display: flex;
+    gap: 20px;
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    border: 1px solid #334155;
+  }
+  .game-area {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  canvas {
+    background-color: #0b1120;
+    border-radius: 8px;
+    border: 2px solid #334155;
+    cursor: crosshair;
+    display: block;
+  }
+  .overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 800px;
+    height: 600px;
+    background: rgba(15, 23, 42, 0.85);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  .overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .overlay h2 {
+    font-size: 36px;
+    margin-bottom: 12px;
+  }
+  .overlay p {
+    font-size: 16px;
+    color: #cbd5e1;
+    margin-bottom: 24px;
+  }
+  .btn {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn:hover {
+    background: #2563eb;
+  }
+  .btn-secondary {
+    background: #475569;
+    width: 100%;
+    margin-top: 8px;
+  }
+  .btn-secondary:hover {
+    background: #64748b;
+  }
+  .panel {
+    width: 290px;
+    background: #0f172a;
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .panel h1 {
+    font-size: 20px;
+    color: #38bdf8;
+    margin-bottom: 6px;
+  }
+  .panel .subtitle {
+    font-size: 13px;
+    color: #94a3b8;
+    margin-bottom: 20px;
+    line-height: 1.4;
+  }
+  .control-group {
+    margin-bottom: 18px;
+    background: #1e293b;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+  }
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: #e2e8f0;
+  }
+  .control-value {
+    color: #38bdf8;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #38bdf8;
+    cursor: pointer;
+  }
+  .legend {
+    background: #1e293b;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    font-size: 12px;
+    color: #cbd5e1;
+    margin-bottom: 14px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .legend-item:last-child {
+    margin-bottom: 0;
+  }
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .status-box {
+    font-size: 13px;
+    padding: 10px;
+    border-radius: 6px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    text-align: center;
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="game-area">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <div id="overlay" class="overlay">
+      <h2 id="overlayTitle">탈출 성공!</h2>
+      <p id="overlayDesc">적의 시야를 피해 무사히 탈출구에 도착했습니다.</p>
+      <button class="btn" onclick="resetGame()">다시 시작하기</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div>
+      <h1>STEALTH ESCAPE</h1>
+      <p class="subtitle">맵을 <strong>마우스 클릭</strong>하여 이동하세요. 적 AI의 시야를 피해 우측 하단 탈출구로 이동하면 승리합니다.</p>
+
+      <div id="statusBox" class="status-box" style="color: #4ade80;">상태: 은신 중</div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>적 AI 시야각 (FOV)</span>
+          <span id="fovVal" class="control-value">75°</span>
+        </div>
+        <input type="range" id="fovSlider" min="20" max="160" step="5" value="75">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>적 AI 시야 거리</span>
+          <span id="distVal" class="control-value">190 px</span>
+        </div>
+        <input type="range" id="distSlider" min="80" max="320" step="10" value="190">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>경계 게이지 증가 배율</span>
+          <span id="gaugeRateVal" class="control-value">1.0x</span>
+        </div>
+        <input type="range" id="gaugeRateSlider" min="0.2" max="4.0" step="0.1" value="1.0">
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>순찰 지점 대기 시간</span>
+          <span id="waitTimeVal" class="control-value">1.5초</span>
+        </div>
+        <input type="range" id="waitTimeSlider" min="0" max="5" step="0.5" value="1.5">
+      </div>
+    </div>
+
+    <div>
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> 플레이어 (클릭 지점으로 길찾기)</div>
+        <div class="legend-item"><span class="dot" style="background:#f87171;"></span> 적 AI (순찰 / 경계 / 추적)</div>
+        <div class="legend-item"><span class="dot" style="background:#4ade80; border-radius:2px;"></span> 탈출구 (목표 지점)</div>
+      </div>
+      <button class="btn btn-secondary" onclick="resetGame()">게임 초기화</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const TILE_SIZE = 40;
+const COLS = 20; // 800 / 40
+const ROWS = 15; // 600 / 40
+
+// 0: 빈 공간, 1: 벽
+const MAP = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+  [1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,1,0,1],
+  [1,1,1,0,0,1,1,0,1,0,0,0,1,1,0,0,1,0,0,1],
+  [1,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+  [1,0,0,1,1,0,0,0,1,1,0,0,0,0,0,1,1,0,0,1],
+  [1,0,0,1,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,1],
+  [1,0,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1,0,0,1],
+  [1,0,1,1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,1],
+  [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+];
+
+// 설정 값
+const config = {
+  fovDeg: 75,
+  viewDist: 190,
+  gaugeMultiplier: 1.0,
+  patrolWaitSec: 1.5
+};
+
+// UI 슬라이더 바인딩
+const fovSlider = document.getElementById('fovSlider');
+const distSlider = document.getElementById('distSlider');
+const gaugeRateSlider = document.getElementById('gaugeRateSlider');
+const waitTimeSlider = document.getElementById('waitTimeSlider');
+
+fovSlider.addEventListener('input', e => {
+  config.fovDeg = Number(e.target.value);
+  document.getElementById('fovVal').textContent = config.fovDeg + '°';
+});
+distSlider.addEventListener('input', e => {
+  config.viewDist = Number(e.target.value);
+  document.getElementById('distVal').textContent = config.viewDist + ' px';
+});
+gaugeRateSlider.addEventListener('input', e => {
+  config.gaugeMultiplier = Number(e.target.value);
+  document.getElementById('gaugeRateVal').textContent = config.gaugeMultiplier.toFixed(1) + 'x';
+});
+waitTimeSlider.addEventListener('input', e => {
+  config.patrolWaitSec = Number(e.target.value);
+  document.getElementById('waitTimeVal').textContent = config.patrolWaitSec.toFixed(1) + '초';
+});
+
+const exitZone = { x: 18 * TILE_SIZE + 20, y: 13 * TILE_SIZE + 20, radius: 18 };
+
+let player = null;
+let enemies = [];
+let clickMarker = null;
+let gameOver = false;
+let lastTime = performance.now();
+
+function tileCenter(col, row) {
+  return { x: col * TILE_SIZE + TILE_SIZE / 2, y: row * TILE_SIZE + TILE_SIZE / 2 };
+}
+
+function isWalkable(col, row) {
+  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return false;
+  return MAP[row][col] === 0;
+}
+
+// A* 길찾기 알고리즘 (8방향 대각선 코너 끼임 방지 포함)
+function findPath(startX, startY, endX, endY) {
+  const startCol = Math.floor(startX / TILE_SIZE);
+  const startRow = Math.floor(startY / TILE_SIZE);
+  let endCol = Math.floor(endX / TILE_SIZE);
+  let endRow = Math.floor(endY / TILE_SIZE);
+
+  if (!isWalkable(endCol, endRow)) {
+    // 클릭한 곳이 벽이면 인접한 빈 타일 탐색
+    let best = null;
+    let bestD = Infinity;
+    for (let r = Math.max(0, endRow - 2); r <= Math.min(ROWS - 1, endRow + 2); r++) {
+      for (let c = Math.max(0, endCol - 2); c <= Math.min(COLS - 1, endCol + 2); c++) {
+        if (isWalkable(c, r)) {
+          const tc = tileCenter(c, r);
+          const d = Math.hypot(tc.x - endX, tc.y - endY);
+          if (d < bestD) {
+            bestD = d;
+            best = { c, r };
+          }
+        }
+      }
+    }
+    if (!best) return [];
+    endCol = best.c;
+    endRow = best.r;
+  }
+
+  const openSet = [];
+  const closedSet = new Set();
+  const key = (c, r) => `${c},${r}`;
+
+  openSet.push({
+    c: startCol,
+    r: startRow,
+    g: 0,
+    h: Math.hypot(endCol - startCol, endRow - startRow),
+    f: Math.hypot(endCol - startCol, endRow - startRow),
+    parent: null
+  });
+
+  const dirs = [
+    { dc: 1, dr: 0, cost: 1 },
+    { dc: -1, dr: 0, cost: 1 },
+    { dc: 0, dr: 1, cost: 1 },
+    { dc: 0, dr: -1, cost: 1 },
+    { dc: 1, dr: 1, cost: 1.414 },
+    { dc: 1, dr: -1, cost: 1.414 },
+    { dc: -1, dr: 1, cost: 1.414 },
+    { dc: -1, dr: -1, cost: 1.414 }
+  ];
+
+  while (openSet.length > 0) {
+    openSet.sort((a, b) => a.f - b.f);
+    const current = openSet.shift();
+
+    if (current.c === endCol && current.r === endRow) {
+      const path = [];
+      let curr = current;
+      while (curr.parent) {
+        path.unshift(tileCenter(curr.c, curr.r));
+        curr = curr.parent;
+      }
+      // 마지막 도착 지점은 정확한 클릭 좌표로 보정 (목표 타일 내부인 경우)
+      if (Math.floor(endX / TILE_SIZE) === endCol && Math.floor(endY / TILE_SIZE) === endRow) {
+        if (path.length > 0) {
+          path[path.length - 1] = { x: endX, y: endY };
+        } else {
+          path.push({ x: endX, y: endY });
+        }
+      }
+      return path;
+    }
+
+    closedSet.add(key(current.c, current.r));
+
+    for (const d of dirs) {
+      const nc = current.c + d.dc;
+      const nr = current.r + d.dr;
+      if (!isWalkable(nc, nr) || closedSet.has(key(nc, nr))) continue;
+
+      // 대각선 이동 시 양옆 벽 코너 끼임 방지
+      if (d.dc !== 0 && d.dr !== 0) {
+        if (!isWalkable(current.c + d.dc, current.r) || !isWalkable(current.c, current.r + d.dr)) {
+          continue;
+        }
+      }
+
+      const gScore = current.g + d.cost;
+      const existing = openSet.find(n => n.c === nc && n.r === nr);
+      if (!existing) {
+        const hScore = Math.hypot(endCol - nc, endRow - nr);
+        openSet.push({
+          c: nc,
+          r: nr,
+          g: gScore,
+          h: hScore,
+          f: gScore + hScore,
+          parent: current
+        });
+      } else if (gScore < existing.g) {
+        existing.g = gScore;
+        existing.f = gScore + existing.h;
+        existing.parent = current;
+      }
+    }
+  }
+  return [];
+}
+
+// 레이캐스팅: 두 점 사이에 벽이 있는지 검사
+function hasLineOfSight(x1, y1, x2, y2) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.ceil(dist / 6);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const x = x1 + (x2 - x1) * t;
+    const y = y1 + (y2 - y1) * t;
+    const c = Math.floor(x / TILE_SIZE);
+    const r = Math.floor(y / TILE_SIZE);
+    if (!isWalkable(c, r)) return false;
+  }
+  return true;
+}
+
+// 특정 각도에서 벽까지 닿는 거리 계산 (시야 부채꼴 그리기용)
+function castRay(x, y, angle, maxDist) {
+  const stepSize = 4;
+  for (let d = 0; d <= maxDist; d += stepSize) {
+    const rx = x + Math.cos(angle) * d;
+    const ry = y + Math.sin(angle) * d;
+    const c = Math.floor(rx / TILE_SIZE);
+    const r = Math.floor(ry / TILE_SIZE);
+    if (!isWalkable(c, r)) {
+      return d;
+    }
+  }
+  return maxDist;
+}
+
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function resetGame() {
+  gameOver = false;
+  document.getElementById('overlay').classList.remove('active');
+  clickMarker = null;
+
+  const startPos = tileCenter(1, 1);
+  player = {
+    x: startPos.x,
+    y: startPos.y,
+    radius: 12,
+    speed: 175,
+    path: []
+  };
+
+  enemies = [
+    {
+      x: tileCenter(7, 2).x,
+      y: tileCenter(7, 2).y,
+      radius: 13,
+      angle: 0,
+      patrolSpeed: 95,
+      chaseSpeed: 155,
+      waypoints: [tileCenter(7, 2), tileCenter(13, 2), tileCenter(13, 6), tileCenter(7, 6)],
+      wpIndex: 0,
+      waitTimer: 0,
+      gauge: 0, // 0 ~ 100
+      state: 'PATROL', // PATROL | CHASE
+      path: [],
+      repathTimer: 0
+    },
+    {
+      x: tileCenter(2, 9).x,
+      y: tileCenter(2, 9).y,
+      radius: 13,
+      angle: 0,
+      patrolSpeed: 90,
+      chaseSpeed: 150,
+      waypoints: [tileCenter(2, 9), tileCenter(2, 13), tileCenter(7, 13), tileCenter(7, 9)],
+      wpIndex: 0,
+      waitTimer: 0,
+      gauge: 0,
+      state: 'PATROL',
+      path: [],
+      repathTimer: 0
+    },
+    {
+      x: tileCenter(14, 9).x,
+      y: tileCenter(14, 9).y,
+      radius: 13,
+      angle: Math.PI,
+      patrolSpeed: 100,
+      chaseSpeed: 160,
+      waypoints: [tileCenter(14, 9), tileCenter(18, 9), tileCenter(18, 12), tileCenter(13, 12)],
+      wpIndex: 0,
+      waitTimer: 0,
+      gauge: 0,
+      state: 'PATROL',
+      path: [],
+      repathTimer: 0
+    }
+  ];
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  if (gameOver) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  const newPath = findPath(player.x, player.y, mx, my);
+  if (newPath.length > 0) {
+    player.path = newPath;
+    const dest = newPath[newPath.length - 1];
+    clickMarker = { x: dest.x, y: dest.y, alpha: 1.0 };
+  }
+});
+
+function triggerEndGame(win) {
+  gameOver = true;
+  const overlay = document.getElementById('overlay');
+  const title = document.getElementById('overlayTitle');
+  const desc = document.getElementById('overlayDesc');
+
+  if (win) {
+    title.textContent = '탈출 성공!';
+    title.style.color = '#4ade80';
+    desc.textContent = '적의 감시망을 뚫고 탈출구에 무사히 도착했습니다.';
+  } else {
+    title.textContent = '발각되어 체포됨!';
+    title.style.color = '#f87171';
+    desc.textContent = '추적 중인 적 AI에게 붙잡혔습니다. 다시 도전해 보세요.';
+  }
+  overlay.classList.add('active');
+}
+
+function update(dt) {
+  if (gameOver) return;
+
+  // 1. 플레이어 이동 업데이트
+  if (player.path.length > 0) {
+    const target = player.path[0];
+    const dx = target.x - player.x;
+    const dy = target.y - player.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist <= player.speed * dt) {
+      player.x = target.x;
+      player.y = target.y;
+      player.path.shift();
+    } else {
+      player.x += (dx / dist) * player.speed * dt;
+      player.y += (dy / dist) * player.speed * dt;
+    }
+  }
+
+  if (clickMarker && clickMarker.alpha > 0) {
+    clickMarker.alpha = Math.max(0, clickMarker.alpha - dt * 0.8);
+  }
+
+  // 탈출구 도달 체크
+  if (Math.hypot(player.x - exitZone.x, player.y - exitZone.y) < player.radius + exitZone.radius - 4) {
+    triggerEndGame(true);
+    return;
+  }
+
+  let anyChasing = false;
+  let maxGauge = 0;
+
+  // 2. 적 AI 업데이트
+  for (const enemy of enemies) {
+    const dxToPlayer = player.x - enemy.x;
+    const dyToPlayer = player.y - enemy.y;
+    const distToPlayer = Math.hypot(dxToPlayer, dyToPlayer);
+    const angleToPlayer = Math.atan2(dyToPlayer, dxToPlayer);
+    const angleDiff = Math.abs(normalizeAngle(angleToPlayer - enemy.angle));
+    const halfFovRad = (config.fovDeg * Math.PI) / 360;
+
+    const inSight =
+      distToPlayer <= config.viewDist &&
+      angleDiff <= halfFovRad &&
+      hasLineOfSight(enemy.x, enemy.y, player.x, player.y);
+
+    // 경계 게이지 증감 처리
+    if (inSight) {
+      // 가까울수록 조금 더 빠르게 상승
+      const proximityBonus = 1 + (1 - distToPlayer / config.viewDist) * 0.5;
+      const baseRate = 65; // 초당 기본 증가량
+      enemy.gauge = Math.min(100, enemy.gauge + baseRate * config.gaugeMultiplier * proximityBonus * dt);
+      if (enemy.gauge >= 100 && enemy.state !== 'CHASE') {
+        enemy.state = 'CHASE';
+        enemy.repathTimer = 0;
+      }
+    } else if (enemy.state === 'PATROL') {
+      enemy.gauge = Math.max(0, enemy.gauge - 28 * dt);
+    } else if (enemy.state === 'CHASE') {
+      // 추적 중 시야에서 벗어나면 천천히 게이지 감소
+      enemy.gauge = Math.max(0, enemy.gauge - 12 * dt);
+      if (enemy.gauge <= 0) {
+        enemy.state = 'PATROL';
+        enemy.path = [];
+      }
+    }
+
+    if (enemy.state === 'CHASE') anyChasing = true;
+    if (enemy.gauge > maxGauge) maxGauge = enemy.gauge;
+
+    // 상태별 행동 처리
+    if (enemy.state === 'PATROL') {
+      if (enemy.waitTimer > 0) {
+        enemy.waitTimer -= dt;
+        // 대기 중 주변을 살짝 두리번거림
+        enemy.angle += Math.sin(performance.now() * 0.004) * 0.6 * dt;
+      } else {
+        const wp = enemy.waypoints[enemy.wpIndex];
+        if (enemy.path.length === 0) {
+          enemy.path = findPath(enemy.x, enemy.y, wp.x, wp.y);
+        }
+
+        if (enemy.path.length > 0) {
+          const nextPt = enemy.path[0];
+          const dx = nextPt.x - enemy.x;
+          const dy = nextPt.y - enemy.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist > 1) {
+            const targetAngle = Math.atan2(dy, dx);
+            enemy.angle += normalizeAngle(targetAngle - enemy.angle) * Math.min(1, dt * 10);
+          }
+
+          if (dist <= enemy.patrolSpeed * dt) {
+            enemy.x = nextPt.x;
+            enemy.y = nextPt.y;
+            enemy.path.shift();
+          } else {
+            enemy.x += (dx / dist) * enemy.patrolSpeed * dt;
+            enemy.y += (dy / dist) * enemy.patrolSpeed * dt;
+          }
+        }
+
+        if (Math.hypot(wp.x - enemy.x, wp.y - enemy.y) < 6) {
+          enemy.wpIndex = (enemy.wpIndex + 1) % enemy.waypoints.length;
+          enemy.waitTimer = config.patrolWaitSec;
+          enemy.path = [];
+        }
+      }
+    } else if (enemy.state === 'CHASE') {
+      enemy.repathTimer -= dt;
+      if (enemy.repathTimer <= 0 || enemy.path.length === 0) {
+        enemy.path = findPath(enemy.x, enemy.y, player.x, player.y);
+        enemy.repathTimer = 0.25;
+      }
+
+      if (enemy.path.length > 0) {
+        const nextPt = enemy.path[0];
+        const dx = nextPt.x - enemy.x;
+        const dy = nextPt.y - enemy.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 1) {
+          const targetAngle = Math.atan2(dy, dx);
+          enemy.angle += normalizeAngle(targetAngle - enemy.angle) * Math.min(1, dt * 14);
+        }
+
+        if (dist <= enemy.chaseSpeed * dt) {
+          enemy.x = nextPt.x;
+          enemy.y = nextPt.y;
+          enemy.path.shift();
+        } else {
+          enemy.x += (dx / dist) * enemy.chaseSpeed * dt;
+          enemy.y += (dy / dist) * enemy.chaseSpeed * dt;
+        }
+      }
+
+      // 플레이어 충돌(체포) 체크
+      if (distToPlayer < enemy.radius + player.radius - 2) {
+        triggerEndGame(false);
+        return;
+      }
+    }
+  }
+
+  // 상태 표시 업데이트
+  const statusBox = document.getElementById('statusBox');
+  if (anyChasing) {
+    statusBox.textContent = '상태: 발각됨! 추적 중!';
+    statusBox.style.color = '#f87171';
+    statusBox.style.borderColor = '#ef4444';
+  } else if (maxGauge > 0) {
+    statusBox.textContent = `상태: 경계 상승 중 (${Math.round(maxGauge)}%)`;
+    statusBox.style.color = '#facc15';
+    statusBox.style.borderColor = '#eab308';
+  } else {
+    statusBox.textContent = '상태: 은신 중';
+    statusBox.style.color = '#4ade80';
+    statusBox.style.borderColor = '#334155';
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 바닥 그리드
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1;
+  for (let c = 0; c <= COLS; c++) {
+    ctx.beginPath();
+    ctx.moveTo(c * TILE_SIZE, 0);
+    ctx.lineTo(c * TILE_SIZE, canvas.height);
+    ctx.stroke();
+  }
+  for (let r = 0; r <= ROWS; r++) {
+    ctx.beginPath();
+    ctx.moveTo(0, r * TILE_SIZE);
+    ctx.lineTo(canvas.width, r * TILE_SIZE);
+    ctx.stroke();
+  }
+
+  // 탈출구 그리기
+  ctx.save();
+  ctx.fillStyle = 'rgba(74, 222, 128, 0.2)';
+  ctx.strokeStyle = '#4ade80';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(exitZone.x - 18, exitZone.y - 18, 36, 36, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#4ade80';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('EXIT', exitZone.x, exitZone.y);
+  ctx.restore();
+
+  // 벽 그리기
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (MAP[r][c] === 1) {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        ctx.strokeStyle = '#475569';
+        ctx.strokeRect(c * TILE_SIZE + 0.5, r * TILE_SIZE + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+      }
+    }
+  }
+
+  // 적 AI 시야각(FOV) 부채꼴 그리기
+  for (const enemy of enemies) {
+    const halfFov = (config.fovDeg * Math.PI) / 360;
+    const rayCount = Math.max(24, Math.floor(config.fovDeg / 2));
+    const startAngle = enemy.angle - halfFov;
+    const stepAngle = (halfFov * 2) / rayCount;
+
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, enemy.y);
+    for (let i = 0; i <= rayCount; i++) {
+      const a = startAngle + stepAngle * i;
+      const dist = castRay(enemy.x, enemy.y, a, config.viewDist);
+      ctx.lineTo(enemy.x + Math.cos(a) * dist, enemy.y + Math.sin(a) * dist);
+    }
+    ctx.closePath();
+
+    if (enemy.state === 'CHASE') {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
+    } else if (enemy.gauge > 0) {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+    } else {
+      ctx.fillStyle = 'rgba(248, 113, 113, 0.16)';
+    }
+    ctx.fill();
+  }
+
+  // 플레이어 길찾기 경로선 그리기
+  if (player.path.length > 0) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(player.x, player.y);
+    for (const pt of player.path) {
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 클릭 마커
+  if (clickMarker && clickMarker.alpha > 0) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(56, 189, 248, ${clickMarker.alpha})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(clickMarker.x, clickMarker.y, 8 + (1 - clickMarker.alpha) * 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 플레이어 그리기
+  ctx.save();
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#e0f2fe';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  // 적 AI 본체 및 경계 게이지 그리기
+  for (const enemy of enemies) {
+    // 순찰 웨이포인트 희미하게 표시
+    ctx.save();
+    ctx.fillStyle = 'rgba(248, 113, 113, 0.25)';
+    for (const wp of enemy.waypoints) {
+      ctx.beginPath();
+      ctx.arc(wp.x, wp.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 적 본체
+    ctx.save();
+    ctx.fillStyle = enemy.state === 'CHASE' ? '#dc2626' : '#f87171';
+    ctx.beginPath();
+    ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fee2e2';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 바라보는 방향 표시기
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(enemy.x, enemy.y);
+    ctx.lineTo(
+      enemy.x + Math.cos(enemy.angle) * (enemy.radius + 5),
+      enemy.y + Math.sin(enemy.angle) * (enemy.radius + 5)
+    );
+    ctx.stroke();
+    ctx.restore();
+
+    // 머리 위 경계 게이지 바
+    if (enemy.gauge > 0 || enemy.state === 'CHASE') {
+      const barW = 34;
+      const barH = 6;
+      const bx = enemy.x - barW / 2;
+      const by = enemy.y - enemy.radius - 14;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+
+      ctx.fillStyle = enemy.state === 'CHASE' ? '#ef4444' : '#facc15';
+      ctx.fillRect(bx, by, (barW * enemy.gauge) / 100, barH);
+
+      if (enemy.state === 'CHASE') {
+        ctx.fillStyle = '#f87171';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', enemy.x, by - 4);
+      }
+    }
+  }
+}
+
+function gameLoop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  update(dt);
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+resetGame();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
